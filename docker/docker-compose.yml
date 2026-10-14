@@ -1,0 +1,56 @@
+
+services:
+  nexo-chain-db:
+    image: postgres:16
+    container_name: nexo_chain_postgres_container
+    environment:
+      POSTGRES_USER: dev
+      POSTGRES_PASSWORD: dev123
+      POSTGRES_DB: nexo_chain_db
+    volumes:
+      - ../nexo-chain-db:/var/lib/postgresql/data
+    ports:
+      - "5678:5432"
+    networks:
+      - nexo-chain-network
+
+  pgadmin:
+    image: dpage/pgadmin4:8.13
+    container_name: nexo_chain_pgadmin_container
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
+      PGADMIN_DEFAULT_PASSWORD: admin123
+    ports:
+      - "8084:80"
+    depends_on:
+      - nexo-chain-db
+    networks:
+      - nexo-chain-network
+
+  nexo-chain-app:
+    image: eclipse-temurin:25-jdk-alpine
+    container_name: nexo_chain_spring_container
+    working_dir: /app
+    command: sh -c "apk add --no-cache maven && mvn spring-boot:run"
+    ports:
+      - "2002:2002"
+    volumes:
+      - ..:/app
+      - maven_cache:/root/.m2
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://nexo-chain-db:5432/nexo_chain_db
+      SPRING_DATASOURCE_USERNAME: dev
+      SPRING_DATASOURCE_PASSWORD: dev123
+      SPRING_DEVTOOLS_RESTART_ENABLED: "true"
+      SPRING_DEVTOOLS_LIVERELOAD_ENABLED: "true"
+    depends_on:
+      - nexo-chain-db
+    networks:
+      - nexo-chain-network
+
+volumes:
+  maven_cache:
+
+networks:
+  nexo-chain-network:
+    driver: bridge
