@@ -1,5 +1,6 @@
 package com.nexo_chain.modules.auth.dto;
 
+import com.nexo_chain.modules.companies.dto.CompanyResponseDTO;
 import com.nexo_chain.modules.users.entity.UserEntity;
 import com.nexo_chain.modules.users.enums.UserRole;
 
@@ -8,7 +9,7 @@ import java.util.UUID;
 
 public record LoginResponseDTO(
         UUID id,
-        UUID companyId,
+        CompanyResponseDTO company,
         String fullName,
         String email,
         UserRole role,
@@ -23,7 +24,7 @@ public record LoginResponseDTO(
 
         return new LoginResponseDTO(
                 user.getId(),
-                user.getCompanyId(),
+                user.getCompany() != null ? CompanyResponseDTO.fromEntity(user.getCompany()) : null,
                 user.getFullName(),
                 user.getEmail(),
                 user.getRole(),

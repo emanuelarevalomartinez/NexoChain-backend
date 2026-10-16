@@ -3,7 +3,11 @@ package com.nexo_chain.modules.auth.dto;
 import com.nexo_chain.modules.users.enums.UserRole;
 import jakarta.validation.constraints.*;
 
+import java.util.UUID;
+
 public record RegisterUserDTO(
+
+        UUID companyId,
 
         @NotBlank(message = "Full name is required")
         @Size(min = 3, max = 150, message = "Full name must be between 3 and 150 characters")

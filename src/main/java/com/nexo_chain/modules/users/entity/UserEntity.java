@@ -1,6 +1,7 @@
 package com.nexo_chain.modules.users.entity;
 
 import com.nexo_chain.modules.auth.entity.RefreshTokenEntity;
+import com.nexo_chain.modules.companies.entity.CompanyEntity;
 import com.nexo_chain.modules.users.enums.UserRole;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -36,8 +37,13 @@ public class UserEntity {
     )
     private UUID id;
 
-    @Column(name = "company_id", nullable = true)
-    private UUID companyId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(
+            name = "company_id",
+            nullable = true,
+            foreignKey = @ForeignKey(name = "fk_user_company")
+    )
+    private CompanyEntity company;
 
     @Column(name = "full_name", nullable = false, length = 150)
     private String fullName;

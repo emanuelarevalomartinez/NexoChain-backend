@@ -35,6 +35,7 @@ public class SecurityConfig {
                                 "/auth/login",
                                 "/auth/register",
                                 "/auth/refresh",
+                                "/companies/register",
                                 "/swagger-ui/**",
                                 "/api-docs/**"
                         ).permitAll()
@@ -42,7 +43,17 @@ public class SecurityConfig {
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "MANAGER", "OPERATOR")
                         .requestMatchers(HttpMethod.GET, "/users/{id}")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "MANAGER", "OPERATOR")
-                        .requestMatchers( "/users/**").hasRole("SUPER_ADMIN")
+                        .requestMatchers( "/users/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN")
+                        .requestMatchers("/companies/**").hasRole("SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/products/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "MANAGER", "OPERATOR")
+                        .requestMatchers("/products/**")
+                        .hasAnyRole("SUPER_ADMIN","ADMIN", "MANAGER")
+                        .requestMatchers(HttpMethod.GET, "/product-components/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "MANAGER", "OPERATOR")
+                        .requestMatchers("/product-components/**")
+                        .hasAnyRole("SUPER_ADMIN","ADMIN", "MANAGER")
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session ->

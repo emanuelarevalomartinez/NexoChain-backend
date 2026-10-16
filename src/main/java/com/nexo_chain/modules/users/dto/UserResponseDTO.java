@@ -21,7 +21,7 @@ public record UserResponseDTO(
 
         return new UserResponseDTO(
                 user.getId(),
-                user.getCompanyId(),
+                user.getCompany() != null ? user.getCompany().getId() : null,
                 user.getFullName(),
                 user.getEmail(),
                 user.getRole(),

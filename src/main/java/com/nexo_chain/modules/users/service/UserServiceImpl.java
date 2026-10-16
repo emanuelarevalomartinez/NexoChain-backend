@@ -4,39 +4,37 @@ import com.nexo_chain.config.security.JwtGenerator;
 import com.nexo_chain.modules.auth.dto.LoginResponseDTO;
 import com.nexo_chain.modules.auth.dto.LoginUserDTO;
 import com.nexo_chain.modules.auth.service.RefreshTokenService;
+import com.nexo_chain.modules.companies.entity.CompanyEntity;
+import com.nexo_chain.modules.companies.enums.CompanyStatus;
+import com.nexo_chain.modules.companies.repository.CompanyRepository;
 import com.nexo_chain.modules.users.dto.*;
 import com.nexo_chain.modules.users.entity.UserEntity;
+import com.nexo_chain.modules.users.enums.UserRole;
 import com.nexo_chain.shared.exceptions.ApplicationException;
 import com.nexo_chain.shared.exceptions.ErrorMessage;
 import com.nexo_chain.modules.auth.dto.RegisterUserDTO;
 import com.nexo_chain.modules.users.repository.UserRepository;
 import com.nexo_chain.shared.response.PageResponse;
+import lombok.AllArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Service
+@AllArgsConstructor
 public class UserServiceImpl implements UserService {
 
     private final PasswordEncoder passwordEncoder;
     private final UserRepository userRepository;
     private final JwtGenerator jwtGenerator;
     private final RefreshTokenService refreshTokenService;
-
-    public UserServiceImpl(PasswordEncoder passwordEncoder, UserRepository userRepository, JwtGenerator jwtGenerator, RefreshTokenService refreshTokenService) {
-        this.passwordEncoder = passwordEncoder;
-        this.userRepository = userRepository;
-
-        this.jwtGenerator = jwtGenerator;
-        this.refreshTokenService = refreshTokenService;
-    }
+    private final CompanyRepository companyRepository;
 
     @Override
     public void registerUser(RegisterUserDTO registerUserDto) {
@@ -49,9 +47,12 @@ public class UserServiceImpl implements UserService {
             throw new ApplicationException(ErrorMessage.EMAIL_CONFLICT, "");
         }
 
+        CompanyEntity company = resolveCompanyForRole(
+                registerUserDto.companyId(),
+                registerUserDto.role()
+        );
         UserEntity newUser = new UserEntity();
-
-        newUser.setCompanyId(null);
+        newUser.setCompany(company);
         newUser.setFullName(registerUserDto.fullName());
         newUser.setEmail(registerUserDto.email());
         newUser.setPasswordHash(passwordEncoder.encode(registerUserDto.password()));
@@ -62,9 +63,11 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional
     public LoginResponseDTO loginUser(LoginUserDTO loginUserDTO) {
 
-        UserEntity user = this.findUserEntityByEmail(loginUserDTO.email());
+        UserEntity user = this.userRepository.findByEmail(loginUserDTO.email())
+                .orElseThrow(() -> new ApplicationException(ErrorMessage.INVALID_CREDENTIALS, ""));
 
         boolean passwordMatch = passwordEncoder.matches(
                 loginUserDTO.password(),
@@ -72,15 +75,11 @@ public class UserServiceImpl implements UserService {
         );
 
         if (!passwordMatch) {
-            throw new ApplicationException(
-                    ErrorMessage.INVALID_CREDENTIALS, ""
-            );
+            throw new ApplicationException(ErrorMessage.INVALID_CREDENTIALS, "");
         }
 
         if (!user.getActive()) {
-            throw new ApplicationException(
-                    ErrorMessage.USER_INACTIVE, ""
-            );
+            throw new ApplicationException(ErrorMessage.USER_INACTIVE, "");
         }
 
         String accessToken = jwtGenerator.generateAccessToken(user);
@@ -102,8 +101,13 @@ public class UserServiceImpl implements UserService {
             throw new ApplicationException(ErrorMessage.EMAIL_CONFLICT, "");
         }
 
+        CompanyEntity company = resolveCompanyForRole(
+                createUserDTO.companyId(),
+                createUserDTO.role()
+        );
+
         UserEntity newUser = new UserEntity();
-        newUser.setCompanyId(createUserDTO.companyId());
+        newUser.setCompany(company);
         newUser.setFullName(createUserDTO.fullName());
         newUser.setEmail(createUserDTO.email());
         newUser.setPasswordHash(passwordEncoder.encode(createUserDTO.password()));
@@ -118,13 +122,34 @@ public class UserServiceImpl implements UserService {
     public UserResponseDTO updateUser(UUID id, UpdateUserDTO updateUserDTO) {
 
         UserEntity findUser = this.findUserEntityById(id);
+        UserRole finalRole = updateUserDTO.role() != null ? updateUserDTO.role() : findUser.getRole();
 
-        if (updateUserDTO.companyId() != null) {
-            findUser.setCompanyId(updateUserDTO.companyId());
+        if (UserRole.SUPER_ADMIN.equals(finalRole)) {
+            if (updateUserDTO.companyId() != null) {
+                throw new ApplicationException(ErrorMessage.COMPANY_NOT_ALLOWED_FOR_SUPER_ADMIN, finalRole);
+            }
+            findUser.setCompany(null);
+        } else {
+            if (updateUserDTO.companyId() != null) {
+                CompanyEntity company = findActiveCompanyOrThrow(updateUserDTO.companyId());
+                findUser.setCompany(company);
+            } else {
+                if (findUser.getCompany() == null) {
+                    throw new ApplicationException(ErrorMessage.COMPANY_REQUIRED_FOR_ROLE, finalRole);
+                }
+            }
+        }
+
+        if (updateUserDTO.fullName() != null && !updateUserDTO.fullName().equals(findUser.getFullName()) && userRepository.findByFullName(updateUserDTO.fullName()).isPresent()) {
+            throw new ApplicationException(ErrorMessage.USERNAME_CONFLICT, updateUserDTO.fullName());
         }
 
         if (updateUserDTO.fullName() != null) {
             findUser.setFullName(updateUserDTO.fullName());
+        }
+
+        if (updateUserDTO.email() != null && !updateUserDTO.email().equals(findUser.getEmail()) && userRepository.findByEmail(updateUserDTO.email()).isPresent()) {
+            throw new ApplicationException(ErrorMessage.EMAIL_CONFLICT, updateUserDTO.email());
         }
 
         if (updateUserDTO.email() != null) {
@@ -216,6 +241,33 @@ public class UserServiceImpl implements UserService {
                 .orElseThrow(() -> {
                     return new ApplicationException(ErrorMessage.USER_NOT_FOUND_EMAIL, email);
                 });
+    }
+
+    private CompanyEntity resolveCompanyForRole(UUID companyId, UserRole role) {
+
+        if (UserRole.SUPER_ADMIN.equals(role)) {
+            if (companyId != null) {
+                throw new ApplicationException(ErrorMessage.COMPANY_NOT_ALLOWED_FOR_SUPER_ADMIN, role);
+            }
+            return null;
+        }
+
+        if (companyId == null) {
+            throw new ApplicationException(ErrorMessage.COMPANY_REQUIRED_FOR_ROLE, role);
+        }
+
+        return findActiveCompanyOrThrow(companyId);
+    }
+
+    private CompanyEntity findActiveCompanyOrThrow(UUID companyId) {
+
+        CompanyEntity company = this.companyRepository.findById(companyId)
+                .orElseThrow(() -> new ApplicationException(ErrorMessage.COMPANY_NOT_FOUND_ID, companyId));
+
+        if (!CompanyStatus.ACTIVE.equals(company.getStatus())) {
+            throw new ApplicationException(ErrorMessage.COMPANY_INACTIVE, companyId);
+        }
+        return company;
     }
 
 }

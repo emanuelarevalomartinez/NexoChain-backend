@@ -7,6 +7,7 @@ import com.nexo_chain.shared.response.PageResponse;
 import com.nexo_chain.shared.response.ResponseHandler;
 import com.nexo_chain.modules.users.service.UserService;
 import jakarta.validation.Valid;
+import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,13 +16,10 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/users")
+@AllArgsConstructor
 public class UserController {
 
     private final UserService userService;
-
-    public UserController(UserService userService) {
-        this.userService = userService;
-    }
 
     @PostMapping
     public ResponseEntity<ApiResponse<UserResponseDTO>> createPatient(@Valid @RequestBody CreateUserDTO createUserDTO) {
