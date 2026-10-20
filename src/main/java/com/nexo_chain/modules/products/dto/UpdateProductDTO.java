@@ -17,8 +17,7 @@ public record UpdateProductDTO(
 
         String description,
 
-        @Size(max = 100, message = "Category cannot exceed 100 characters")
-        String category,
+        UUID categoryId,
 
         UnitOfMeasure unitOfMeasure,
 

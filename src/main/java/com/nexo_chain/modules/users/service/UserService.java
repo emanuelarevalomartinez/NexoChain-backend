@@ -16,6 +16,7 @@ public interface UserService {
     UserResponseDTO createUser(CreateUserDTO createUserDTO);
     UserResponseDTO updateUser(UUID id, UpdateUserDTO updateUserDTO);
     PageResponse<UserResponseDTO> findAllUsers(int page, int size);
+    PageResponse<UserResponseDTO> searchUsers(UserSearchParams params);
     UserResponseDTO findUserById(UUID id);
     UserEntity findUserByUsername(String username);
     UserResponseDTO findUserByEmail(String email);

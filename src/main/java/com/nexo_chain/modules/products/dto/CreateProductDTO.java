@@ -20,8 +20,7 @@ public record CreateProductDTO(
 
         String description,
 
-        @Size(max = 100, message = "Category cannot exceed 100 characters")
-        String category,
+        UUID categoryId,
 
         @NotNull(message = "Unit of measure is required")
         UnitOfMeasure unitOfMeasure,

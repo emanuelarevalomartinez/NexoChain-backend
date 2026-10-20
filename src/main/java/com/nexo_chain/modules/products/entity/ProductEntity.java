@@ -1,5 +1,6 @@
 package com.nexo_chain.modules.products.entity;
 
+import com.nexo_chain.modules.categories.entity.CategoryEntity;
 import com.nexo_chain.modules.companies.entity.CompanyEntity;
 import com.nexo_chain.modules.products.enums.UnitOfMeasure;
 import jakarta.persistence.*;
@@ -17,6 +18,8 @@ import java.util.UUID;
         name = "products",
         indexes = {
                 @Index(name = "ix_products_name", columnList = "name"),
+                @Index(name = "ix_products_company", columnList = "company_id"),
+                @Index(name = "ix_products_category", columnList = "category_id"),
         },
         uniqueConstraints = {
                 @UniqueConstraint(
@@ -56,8 +59,15 @@ public class ProductEntity {
     @Column(name = "description")
     private String description;
 
-    @Column(name = "category", length = 100)
-    private String category;
+    @Column(name = "image_url", length = 500)
+    private String imageFileName;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(
+            name = "category_id",
+            foreignKey = @ForeignKey(name = "fk_products_category")
+    )
+    private CategoryEntity category;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "unit_of_measure", nullable = false, length = 20)

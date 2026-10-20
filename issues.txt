@@ -1,5 +1,3 @@
 
 
-// hacer que los usuarios sean filtrados a partir del rol del token del usuario autenticado en el sistema
-
 // crearme un helper para utilizar el repository de company y asi colocar el throw error en un solo lugar y sacarlo de user y de product

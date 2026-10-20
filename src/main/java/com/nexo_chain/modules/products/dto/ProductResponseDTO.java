@@ -12,7 +12,9 @@ public record ProductResponseDTO(
         String sku,
         String name,
         String description,
-        String category,
+        String imageUrl,
+        UUID categoryId,
+        String categoryName,
         UnitOfMeasure unitOfMeasure,
         Boolean active,
         LocalDateTime createdAt,
@@ -27,7 +29,11 @@ public record ProductResponseDTO(
                 product.getSku(),
                 product.getName(),
                 product.getDescription(),
-                product.getCategory(),
+                product.getImageFileName() != null && product.getId() != null
+                        ? "/products/" + product.getId() + "/image"
+                        : null,
+                product.getCategory() != null ? product.getCategory().getId() : null,
+                product.getCategory() != null ? product.getCategory().getName() : null,
                 product.getUnitOfMeasure(),
                 product.getActive(),
                 product.getCreatedAt(),

@@ -20,20 +20,6 @@ public class CompanyController {
 
     private final CompanyService companyService;
 
-    @PostMapping("/register")
-    public ResponseEntity<ApiResponse<CompanyResponseDTO>> registerCompany(
-            @Valid @RequestBody CreateCompanyDTO createCompanyDTO
-    ) {
-
-        CompanyResponseDTO company = companyService.registerCompany(createCompanyDTO);
-
-        return ResponseHandler.generateResponse(
-                HttpStatus.CREATED,
-                "Company registered successfully.",
-                company
-        );
-    }
-
     @PostMapping
     public ResponseEntity<ApiResponse<CompanyResponseDTO>> createCompany(
             @Valid @RequestBody CreateCompanyDTO createCompanyDTO

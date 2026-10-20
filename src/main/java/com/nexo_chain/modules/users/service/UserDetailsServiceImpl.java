@@ -39,6 +39,7 @@ public class UserDetailsServiceImpl implements UserDetailsService{
 
         return new CustomUserDetails(
                 user.getId(),
+                user.getCompany() != null ? user.getCompany().getId() : null,
                 user.getEmail(),
                 user.getPasswordHash(),
                 user.getActive(),

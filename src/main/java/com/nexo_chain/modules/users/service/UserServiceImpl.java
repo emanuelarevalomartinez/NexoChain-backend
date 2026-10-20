@@ -14,12 +14,15 @@ import com.nexo_chain.shared.exceptions.ApplicationException;
 import com.nexo_chain.shared.exceptions.ErrorMessage;
 import com.nexo_chain.modules.auth.dto.RegisterUserDTO;
 import com.nexo_chain.modules.users.repository.UserRepository;
+import com.nexo_chain.modules.users.repository.specifications.UserSpecifications;
 import com.nexo_chain.shared.response.PageResponse;
+import com.nexo_chain.shared.security.CurrentUserService;
 import lombok.AllArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +38,7 @@ public class UserServiceImpl implements UserService {
     private final JwtGenerator jwtGenerator;
     private final RefreshTokenService refreshTokenService;
     private final CompanyRepository companyRepository;
+    private final CurrentUserService currentUserService;
 
     @Override
     public void registerUser(RegisterUserDTO registerUserDto) {
@@ -93,6 +97,8 @@ public class UserServiceImpl implements UserService {
     @Override
     public UserResponseDTO createUser(CreateUserDTO createUserDTO) {
 
+        assertCanManageRoleAndCompany(createUserDTO.companyId(), createUserDTO.role());
+
         if (userRepository.findByFullName(createUserDTO.fullName()).isPresent()) {
             throw new ApplicationException(ErrorMessage.USERNAME_CONFLICT, "");
         }
@@ -122,6 +128,14 @@ public class UserServiceImpl implements UserService {
     public UserResponseDTO updateUser(UUID id, UpdateUserDTO updateUserDTO) {
 
         UserEntity findUser = this.findUserEntityById(id);
+        assertUserAccess(findUser);
+
+        if (updateUserDTO.role() != null) {
+            assertCanManageRoleAndCompany(updateUserDTO.companyId(), updateUserDTO.role());
+        } else if (updateUserDTO.companyId() != null) {
+            currentUserService.assertCompanyAccess(updateUserDTO.companyId());
+        }
+
         UserRole finalRole = updateUserDTO.role() != null ? updateUserDTO.role() : findUser.getRole();
 
         if (UserRole.SUPER_ADMIN.equals(finalRole)) {
@@ -176,18 +190,32 @@ public class UserServiceImpl implements UserService {
     public PageResponse<UserResponseDTO> findAllUsers(int page, int size) {
 
         Pageable pageable = PageRequest.of(page, size, Sort.by("fullName").ascending());
-        Page<UserEntity> result = userRepository.findAllUsersPaged(pageable);
+        Page<UserEntity> result = userRepository.findAll(allowedUsersSpecification(), pageable);
 
-        return new PageResponse<>(
-                result.getContent()
-                        .stream()
-                        .map(UserResponseDTO::fromEntity)
-                        .toList(),
-                result.getNumber(),
-                result.getSize(),
-                result.getTotalElements(),
-                result.getTotalPages()
+        return toPageResponse(result);
+    }
+
+    @Override
+    public PageResponse<UserResponseDTO> searchUsers(UserSearchParams params) {
+
+        Specification<UserEntity> spec = Specification
+                .where(UserSpecifications.hasSearchTerm(params.searchTerm()));
+
+        UUID companyFilter = currentUserService.companyFilterForCurrentUser();
+
+        if (companyFilter != null) {
+            spec = spec.and(UserSpecifications.belongsToCompany(companyFilter));
+        }
+
+        Sort sort = Sort.by(
+                params.ascending() ? Sort.Direction.ASC : Sort.Direction.DESC,
+                "fullName"
         );
+
+        Pageable pageable = PageRequest.of(params.page(), params.size(), sort);
+        Page<UserEntity> result = userRepository.findAll(spec, pageable);
+
+        return toPageResponse(result);
     }
 
     @Override
@@ -197,15 +225,20 @@ public class UserServiceImpl implements UserService {
                 .orElseThrow(() -> new ApplicationException(ErrorMessage.USER_NOT_FOUND_ID, "")
                 );
 
+        assertUserAccess(findUserById);
+
         return UserResponseDTO.fromEntity(findUserById);
     }
 
     @Override
     public UserEntity findUserByUsername(String username) {
 
-        return this.userRepository.findByFullName(username)
+        UserEntity user = this.userRepository.findByFullName(username)
                 .orElseThrow(() -> new ApplicationException(ErrorMessage.USER_NOT_FOUND_USERNAME, "")
                 );
+
+        assertUserAccess(user);
+        return user;
     }
 
     @Override
@@ -215,6 +248,8 @@ public class UserServiceImpl implements UserService {
                 .orElseThrow(() -> new ApplicationException(ErrorMessage.USER_NOT_FOUND_EMAIL, "")
                 );
 
+        assertUserAccess(findUserByEmail);
+
         return UserResponseDTO.fromEntity(findUserByEmail);
     }
 
@@ -222,6 +257,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public void deleteUser(UUID id) {
         UserEntity user = this.findUserEntityById(id);
+        assertUserAccess(user);
         userRepository.deleteById(user.getId());
     }
 
@@ -243,8 +279,61 @@ public class UserServiceImpl implements UserService {
                 });
     }
 
-    private CompanyEntity resolveCompanyForRole(UUID companyId, UserRole role) {
+    private Specification<UserEntity> allowedUsersSpecification() {
 
+        Specification<UserEntity> spec = (root, query, criteriaBuilder) -> criteriaBuilder.conjunction();
+        UUID companyFilter = currentUserService.companyFilterForCurrentUser();
+
+        if (companyFilter != null) {
+            spec = spec.and(UserSpecifications.belongsToCompany(companyFilter));
+        }
+
+        return spec;
+    }
+
+    private PageResponse<UserResponseDTO> toPageResponse(Page<UserEntity> result) {
+
+        return new PageResponse<>(
+                result.getContent()
+                        .stream()
+                        .map(UserResponseDTO::fromEntity)
+                        .toList(),
+                result.getNumber(),
+                result.getSize(),
+                result.getTotalElements(),
+                result.getTotalPages()
+        );
+    }
+
+    private void assertUserAccess(UserEntity user) {
+
+        if (currentUserService.isSuperAdmin()) {
+            return;
+        }
+
+        UUID currentCompanyId = currentUserService.requireCurrentCompanyId();
+
+        if (user.getCompany() == null || !currentCompanyId.equals(user.getCompany().getId())) {
+            throw new ApplicationException(ErrorMessage.ACCESS_DENIED, user.getId());
+        }
+    }
+
+    private void assertCanManageRoleAndCompany(UUID requestedCompanyId, UserRole role) {
+
+        if (currentUserService.isSuperAdmin()) {
+            return;
+        }
+
+        if (UserRole.SUPER_ADMIN.equals(role)) {
+            throw new ApplicationException(ErrorMessage.ACCESS_DENIED, role);
+        }
+
+        if (requestedCompanyId != null) {
+            currentUserService.assertCompanyAccess(requestedCompanyId);
+        }
+    }
+
+    private CompanyEntity resolveCompanyForRole(UUID companyId, UserRole role) {
         if (UserRole.SUPER_ADMIN.equals(role)) {
             if (companyId != null) {
                 throw new ApplicationException(ErrorMessage.COMPANY_NOT_ALLOWED_FOR_SUPER_ADMIN, role);

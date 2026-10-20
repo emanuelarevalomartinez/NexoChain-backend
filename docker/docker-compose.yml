@@ -1,3 +1,4 @@
+name: nexo-chain
 
 services:
   nexo-chain-db:
@@ -31,7 +32,9 @@ services:
     image: eclipse-temurin:25-jdk-alpine
     container_name: nexo_chain_spring_container
     working_dir: /app
-    command: sh -c "apk add --no-cache maven && mvn spring-boot:run"
+    # `clean` forces Maven to rebuild target/classes on every container start.
+    # Without it, incremental compilation can reuse stale classes from the bind mount.
+    command: sh -c "apk add --no-cache maven && mvn clean spring-boot:run"
     ports:
       - "2002:2002"
     volumes:
@@ -50,6 +53,7 @@ services:
 
 volumes:
   maven_cache:
+    name: nexo_chain_maven_cache
 
 networks:
   nexo-chain-network:

@@ -35,12 +35,16 @@ public class SecurityConfig {
                                 "/auth/login",
                                 "/auth/register",
                                 "/auth/refresh",
-                                "/companies/register",
+                                "/auth/register-company",
                                 "/swagger-ui/**",
                                 "/api-docs/**"
                         ).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/products/{id}/image", "/lots/{id}/image")
+                        .permitAll()
                         .requestMatchers("/auth/me")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "MANAGER", "OPERATOR")
+                        .requestMatchers(HttpMethod.GET, "/users/search")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/users/{id}")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "MANAGER", "OPERATOR")
                         .requestMatchers( "/users/**")
@@ -49,6 +53,22 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/products/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "MANAGER", "OPERATOR")
                         .requestMatchers("/products/**")
+                        .hasAnyRole("SUPER_ADMIN","ADMIN", "MANAGER")
+                        .requestMatchers(HttpMethod.GET, "/categories/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "MANAGER", "OPERATOR")
+                        .requestMatchers("/categories/**")
+                        .hasAnyRole("SUPER_ADMIN","ADMIN", "MANAGER")
+                        .requestMatchers(HttpMethod.GET, "/lots/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "MANAGER", "OPERATOR")
+                        .requestMatchers("/lots/**")
+                        .hasAnyRole("SUPER_ADMIN","ADMIN", "MANAGER")
+                        .requestMatchers(HttpMethod.GET, "/boxes/**", "/pallets/**", "/pallet-boxes/**", "/box-lots/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "MANAGER", "OPERATOR")
+                        .requestMatchers("/boxes/**", "/pallets/**", "/pallet-boxes/**", "/box-lots/**")
+                        .hasAnyRole("SUPER_ADMIN","ADMIN", "MANAGER")
+                        .requestMatchers(HttpMethod.GET, "/inventory/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "MANAGER", "OPERATOR")
+                        .requestMatchers("/inventory/**")
                         .hasAnyRole("SUPER_ADMIN","ADMIN", "MANAGER")
                         .requestMatchers(HttpMethod.GET, "/product-components/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "MANAGER", "OPERATOR")

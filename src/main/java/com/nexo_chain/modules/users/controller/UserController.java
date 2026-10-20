@@ -73,6 +73,24 @@ public class UserController {
         );
     }
 
+    @GetMapping("/search")
+    public ResponseEntity<ApiResponse<PageResponse<UserResponseDTO>>> searchUsers(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "true") boolean ascending,
+            @RequestParam(required = true) String searchTerm
+    ) {
+
+        UserSearchParams params = new UserSearchParams(page, size, ascending, searchTerm);
+        PageResponse<UserResponseDTO> users = userService.searchUsers(params);
+
+        return ResponseHandler.generateResponse(
+                HttpStatus.OK,
+                null,
+                users
+        );
+    }
+
     @GetMapping("{id}")
     public ResponseEntity<ApiResponse<UserResponseDTO>> findUserById(@PathVariable UUID id) {
 

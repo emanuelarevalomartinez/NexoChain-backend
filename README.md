@@ -52,6 +52,11 @@ Everything runs inside Docker - the app, the database, and pgAdmin.
     cd docker
     docker compose up -d
 
+If your environment requires the corporate proxy, use the proxy compose file instead:
+
+    cd docker
+    docker compose -f docker-compose.proxy.yml up -d
+
 Once the containers are running, open your browser and navigate to:
 
     http://localhost:2002/api/v1/swagger-ui.html
@@ -63,29 +68,101 @@ This will open the Swagger UI, where you can explore and test every endpoint dir
     cd docker
     docker compose down
 
+With the proxy compose file:
+
+    cd docker
+    docker compose -f docker-compose.proxy.yml down
+
 ### View the app logs
 
     docker compose logs -f nexo-chain-app
 
-### Rebuild after a dependency change
+### Apply backend changes
 
-If you modify pom.xml, restart the app container so Maven re-resolves dependencies:
+The app container mounts the project and runs `mvn clean spring-boot:run` on every
+start. The `clean` is intentional: it forces Maven to recompile all backend sources so
+new endpoints and changes are always present.
 
-    docker compose restart nexo-chain-app
+    cd docker
+    docker compose down
+    docker compose up -d
+    docker compose logs -f nexo-chain-app
+
+If you use the proxy compose file, add `-f docker-compose.proxy.yml` to each command.
+
+Wait until the log shows `Started NexoChainApplication` before testing the endpoints.
+
+Why `down` alone was not enough:
+
+- `down` removes the container, but compiled classes live in the host `target/`
+  directory (the bind mount) and survive `down`.
+- Without `clean`, Maven incremental compilation can decide that the old classes are
+  still up to date and reuse them.
+- `mvn spring-boot:run` does not watch source files while running. DevTools only
+  restarts the JVM when compiled class files change; it does not compile Java.
+
+The container compiles as `root`, so the host `target/` directory can end up with
+root-owned files. If a host Maven or IntelliJ build complains about permissions, fix the
+ownership once:
+
+    docker run --rm -v "$PWD/..":/app eclipse-temurin:25-jdk-alpine chown -R 1000:1000 /app/target
+
+Do not mount a named volume on `/app/target`: Maven `clean` needs to delete that
+directory, and Docker refuses to delete a volume mount point (`Resource busy`).
+
+If you want to force a fresh container even when the compose configuration did not
+change:
+
+    docker compose up -d --force-recreate
+
+Both compose files use `name: nexo-chain`, so `docker compose down` only removes the
+NexoChain project containers. Previously every compose folder named `docker` shared the
+same Compose project name, so `down` could remove containers from unrelated projects.
+
+If you change `pom.xml`, use the same `down` / `up` flow; Maven re-resolves dependencies
+on every start.
+
+### Troubleshooting
+
+If the app container fails with `address already in use` on port 2002, another app is
+already listening. This is usually a Spring Boot run configuration started from IntelliJ.
+Stop it before starting the container:
+
+    ss -ltnp | grep ':2002'
+
+Do not run the application from IntelliJ and from Docker at the same time: both use port
+2002 and the same `target/classes` directory.
+
+The Compose warning about the `nexo_chain_maven_cache` volume is harmless. The volume is
+reused, so Maven dependencies are not downloaded again on every start.
 
 ## Architecture & Routing
 
 All API routes are prefixed with /api/v1.
 
-| Route                       | Section         | Description                             |
-| --------------------------- | --------------- | --------------------------------------- |
-| /api/v1/swagger-ui.html     | Swagger UI      | Interactive API documentation           |
-| /api/v1/api-docs            | OpenAPI JSON    | Raw OpenAPI specification               |
-| /api/v1/auth/**             | Authentication  | Register, login, refresh tokens         |
-| /api/v1/users/**            | User Management | User CRUD, lookup by email or full name |
+| Route                              | Section             | Description                                      |
+| ---------------------------------- | ------------------- | ------------------------------------------------ |
+| /api/v1/swagger-ui.html            | Swagger UI          | Interactive API documentation                    |
+| /api/v1/api-docs                   | OpenAPI JSON        | Raw OpenAPI specification                        |
+| /api/v1/auth/**                    | Authentication      | Register, login, refresh tokens                  |
+| /api/v1/users/**                   | User Management     | User CRUD, search, lookup by email or username   |
+| /api/v1/companies/**               | Companies           | Company registration and management              |
+| /api/v1/categories/**              | Categories          | Company-scoped product categories                |
+| /api/v1/products/**                | Products            | Products, search and image upload/download       |
+| /api/v1/product-components/**      | Product Components  | Components that make up a product                |
+| /api/v1/lots/**                    | Lots                | Lots, search, images and status history          |
+| /api/v1/boxes/**                   | Boxes               | Box management                                   |
+| /api/v1/pallets/**                 | Pallets             | Pallet management                                |
+| /api/v1/pallet-boxes/**            | Pallet-Box Links    | Assign boxes to pallets                          |
+| /api/v1/box-lots/**                | Box-Lot Links       | Assign lots to boxes                             |
+| /api/v1/inventory/movements/**     | Inventory           | Append-only inventory movements                  |
+| /api/v1/inventory/balances/**      | Inventory           | Current inventory balance per company and lot    |
+| /api/v1/inventory/adjustments/**   | Inventory           | Manual inventory adjustments                     |
 
 Note: Swagger UI is the fastest way to explore the API without writing any client code.
 Note: All authenticated endpoints require a Bearer token obtained from the login endpoint.
+Note: Company-scoped resources are filtered from the authenticated token. `SUPER_ADMIN` sees every company; the other roles only see their own company.
+Note: Uploaded images are stored under `files/images/products` and `files/images/lots`. The database only stores the generated filename. Images are served publicly through `GET /products/{id}/image` and `GET /lots/{id}/image`, so the real filesystem location is never exposed.
 
 ## Integrated Tools
 
@@ -159,6 +236,10 @@ Data is persisted in ../nexo-chain-db relative to the docker/ folder.
     nexo-chain/
     |-- docker/
     |   `-- docker-compose.yml       <- Full stack (DB + pgAdmin + App)
+    |-- files/
+    |   `-- images/
+    |       |-- products/            <- Product uploads (git-ignored files)
+    |       `-- lots/                <- Lot uploads (git-ignored files)
     |-- nexo-chain-db/               <- PostgreSQL data (auto-generated)
     |-- src/
     |   |-- main/
@@ -166,8 +247,16 @@ Data is persisted in ../nexo-chain-db relative to the docker/ folder.
     |   |   |   |-- config/          <- Security, JWT, beans
     |   |   |   |-- modules/
     |   |   |   |   |-- auth/        <- Login, register, refresh
-    |   |   |   |   `-- users/       <- User CRUD
-    |   |   |   `-- shared/          <- Exceptions, responses
+    |   |   |   |   |-- users/       <- User CRUD and search
+    |   |   |   |   |-- companies/   <- Companies
+    |   |   |   |   |-- categories/  <- Product categories
+    |   |   |   |   |-- products/    <- Products and images
+    |   |   |   |   |-- product_components/
+    |   |   |   |   |-- lots/        <- Lots and status history
+    |   |   |   |   |-- boxes/       <- Boxes and box-lot links
+    |   |   |   |   |-- pallets/     <- Pallets and pallet-box links
+    |   |   |   |   `-- inventory/   <- Movements and balances
+    |   |   |   `-- shared/          <- Exceptions, responses, files, security
     |   |   `-- resources/
     |   |       `-- application.properties
     |   `-- test/

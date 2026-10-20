@@ -8,6 +8,7 @@ import java.util.UUID;
 
 public class CustomUserDetails implements UserDetails {
     private final UUID id;
+    private final UUID companyId;
     private final String email;
     private final String password;
     private final boolean active;
@@ -15,12 +16,14 @@ public class CustomUserDetails implements UserDetails {
 
     public CustomUserDetails(
             UUID id,
+            UUID companyId,
             String email,
             String password,
             boolean active,
             Collection<? extends GrantedAuthority> authorities
     ) {
         this.id = id;
+        this.companyId = companyId;
         this.email = email;
         this.password = password;
         this.active = active;
@@ -29,6 +32,10 @@ public class CustomUserDetails implements UserDetails {
 
     public UUID getId() {
         return id;
+    }
+
+    public UUID getCompanyId() {
+        return companyId;
     }
 
     @Override

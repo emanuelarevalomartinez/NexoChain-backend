@@ -1,5 +1,6 @@
 package com.nexo_chain.modules.companies.service;
 
+import com.nexo_chain.modules.auth.dto.RegisterCompanyDTO;
 import com.nexo_chain.modules.companies.dto.*;
 import com.nexo_chain.modules.companies.entity.CompanyEntity;
 import com.nexo_chain.modules.companies.enums.CompanyStatus;
@@ -25,19 +26,19 @@ public class CompanyServiceImpl implements CompanyService {
     private final CompanyRepository companyRepository;
 
     @Override
-    public CompanyResponseDTO registerCompany(CreateCompanyDTO createCompanyDTO) {
+    public CompanyResponseDTO registerCompany(RegisterCompanyDTO registerCompanyDTO) {
 
-        verifyNameUniqueness(createCompanyDTO.name(), null);
-        verifyTaxIdentifierUniqueness(createCompanyDTO.taxIdentifier(), null);
-        verifyEmailUniqueness(createCompanyDTO.email(), null);
-        verifyPhoneUniqueness(createCompanyDTO.phone(), null);
+        verifyNameUniqueness(registerCompanyDTO.name(), null);
+        verifyTaxIdentifierUniqueness(registerCompanyDTO.taxIdentifier(), null);
+        verifyEmailUniqueness(registerCompanyDTO.email(), null);
+        verifyPhoneUniqueness(registerCompanyDTO.phone(), null);
 
         CompanyEntity newCompany = new CompanyEntity();
-        newCompany.setName(createCompanyDTO.name());
-        newCompany.setTaxIdentifier(createCompanyDTO.taxIdentifier());
-        newCompany.setEmail(createCompanyDTO.email());
-        newCompany.setPhone(createCompanyDTO.phone());
-        newCompany.setAddress(createCompanyDTO.address());
+        newCompany.setName(registerCompanyDTO.name());
+        newCompany.setTaxIdentifier(registerCompanyDTO.taxIdentifier());
+        newCompany.setEmail(registerCompanyDTO.email());
+        newCompany.setPhone(registerCompanyDTO.phone());
+        newCompany.setAddress(registerCompanyDTO.address());
         newCompany.setStatus(CompanyStatus.INACTIVE);
 
         CompanyEntity companySaved = this.companyRepository.save(newCompany);
