@@ -49,6 +49,8 @@ public class SecurityConfig {
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "MANAGER", "OPERATOR")
                         .requestMatchers( "/users/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/companies/search")
+                        .permitAll()
                         .requestMatchers("/companies/**").hasRole("SUPER_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/products/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "MANAGER", "OPERATOR")
