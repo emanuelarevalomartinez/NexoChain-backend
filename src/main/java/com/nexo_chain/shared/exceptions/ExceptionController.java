@@ -7,6 +7,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.HashMap;
 import java.util.List;
@@ -50,6 +51,29 @@ public class ExceptionController {
                 Map.of("errors", errors)
 
         );
+        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiResponse<Map<String, Object>>> handleInvalidParameterType(
+            MethodArgumentTypeMismatchException ex) {
+
+        Map<String, Object> error = new HashMap<>();
+        error.put("parameter", ex.getName());
+        error.put("value", ex.getValue());
+        error.put("requiredType", ex.getRequiredType() != null
+                ? ex.getRequiredType().getSimpleName()
+                : "unknown");
+
+        ApiResponse<Map<String, Object>> response = new ApiResponse<>(
+                HttpStatus.BAD_REQUEST.value(),
+                "InvalidRequestParameter",
+                "El parámetro '" + ex.getName() + "' no tiene un formato válido",
+                "REQUEST_EXCEPTION",
+                null,
+                error
+        );
+
         return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
     }
 

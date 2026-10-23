@@ -1,5 +1,6 @@
 package com.nexo_chain.modules.lots.service;
 
+import com.nexo_chain.modules.audit_logs.service.AuditLogService;
 import com.nexo_chain.modules.companies.entity.CompanyEntity;
 import com.nexo_chain.modules.companies.repository.CompanyRepository;
 import com.nexo_chain.modules.inventory.service.InventoryService;
@@ -31,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -44,6 +46,7 @@ public class LotServiceImpl implements LotService {
     private final CurrentUserService currentUserService;
     private final ImageStorageService imageStorageService;
     private final InventoryService inventoryService;
+    private final AuditLogService auditLogService;
 
     @Override
     @Transactional
@@ -78,6 +81,19 @@ public class LotServiceImpl implements LotService {
 
         LotEntity saved = lotRepository.saveAndFlush(newLot);
         inventoryService.registerLotCreated(saved, creator.getId());
+
+        auditLogService.record(
+                "LOT_CREATED",
+                "LOT",
+                saved.getId(),
+                originCompany.getId(),
+                creator.getId(),
+                Map.of(
+                        "lotCode", saved.getLotCode(),
+                        "productId", product.getId(),
+                        "initialQuantity", saved.getInitialQuantity()
+                )
+        );
 
         return LotResponseDTO.fromEntity(saved);
     }
@@ -122,6 +138,16 @@ public class LotServiceImpl implements LotService {
         }
 
         LotEntity updated = lotRepository.saveAndFlush(findLot);
+
+        auditLogService.record(
+                "LOT_UPDATED",
+                "LOT",
+                updated.getId(),
+                updated.getOriginCompany().getId(),
+                currentUserService.getCurrentUserId(),
+                Map.of("lotCode", updated.getLotCode())
+        );
+
         return LotResponseDTO.fromEntity(updated);
     }
 
@@ -190,7 +216,19 @@ public class LotServiceImpl implements LotService {
             imageStorageService.deleteImage(lot.getImageFileName(), ImageFolder.LOTS);
         }
 
+        UUID companyId = lot.getOriginCompany().getId();
+        String lotCode = lot.getLotCode();
+
         lotRepository.deleteById(lot.getId());
+
+        auditLogService.record(
+                "LOT_DELETED",
+                "LOT",
+                id,
+                companyId,
+                currentUserService.getCurrentUserId(),
+                Map.of("lotCode", lotCode)
+        );
     }
 
     @Override

@@ -34,3 +34,4 @@ build/
 
 ### Docker ###
 docker/docker-compose.proxy.yml
+nexo-chain-db/

@@ -25,7 +25,13 @@ The API includes:
 
 - JWT authentication & refresh tokens
 - User CRUD with role management
-- Company-scoped users
+- Company-scoped users, products, lots, boxes, pallets and inventory
+- Signed, append-only inventory movements with derived balances
+- Shipments, destination receipts and automatic discrepancy incidents
+- Lot transformations with consumed inputs and generated output lots
+- Incidents with manual/automatic creation, updates and resolution
+- Append-only audit logs with JSONB details
+- Lot, box, pallet and QR traceability
 - PostgreSQL 16 database
 - Docker Compose setup (DB + pgAdmin + App)
 - Swagger UI for live API exploration
@@ -158,11 +164,59 @@ All API routes are prefixed with /api/v1.
 | /api/v1/inventory/movements/**     | Inventory           | Append-only inventory movements                  |
 | /api/v1/inventory/balances/**      | Inventory           | Current inventory balance per company and lot    |
 | /api/v1/inventory/adjustments/**   | Inventory           | Manual inventory adjustments                     |
+| /api/v1/shipments/**               | Shipments           | Draft, dispatch, cancellation and shipment items |
+| /api/v1/receipts/**                | Receipts            | Destination receipts and received quantities     |
+| /api/v1/transformations/**         | Transformations     | Input consumption, output lots and cancellation  |
+| /api/v1/incidents/**               | Incidents           | Operational incidents, search and resolution     |
+| /api/v1/audit-logs/**              | Audit Logs          | Append-only audit trail (ADMIN / SUPER_ADMIN)    |
+| /api/v1/traceability/**            | Traceability        | Lot, box, pallet and QR history                  |
 
 Note: Swagger UI is the fastest way to explore the API without writing any client code.
 Note: All authenticated endpoints require a Bearer token obtained from the login endpoint.
 Note: Company-scoped resources are filtered from the authenticated token. `SUPER_ADMIN` sees every company; the other roles only see their own company.
 Note: Uploaded images are stored under `files/images/products` and `files/images/lots`. The database only stores the generated filename. Images are served publicly through `GET /products/{id}/image` and `GET /lots/{id}/image`, so the real filesystem location is never exposed.
+
+## Operational Workflows
+
+### Inventory invariants
+
+- `inventory_movements` is append-only. Entries are never updated or deleted.
+- Positive quantities enter stock (`LOT_CREATED`, `RECEIPT_IN`, `TRANSFORMATION_OUTPUT`); negative quantities leave stock (`DISPATCH_OUT`, `TRANSFORMATION_CONSUMPTION`).
+- `inventory_balances` is derived from movements and is unique per `(company_id, lot_id)`.
+- A balance can never be negative, and it must always equal `SUM(inventory_movements.quantity)` for the same company and lot.
+- Manual adjustments require notes and can be persisted as either positive or negative `ADJUSTMENT` movements.
+
+### Shipment and receipt flow
+
+1. The origin company creates a `DRAFT` shipment with its items.
+2. `POST /shipments/{id}/dispatch` validates stock and applies one `DISPATCH_OUT` movement per item.
+3. The shipment moves to `DISPATCHED`; cancellation is only allowed while it is still `DRAFT`.
+4. The destination company creates receipts with `POST /receipts`.
+5. A non-final receipt marks the shipment as `PARTIALLY_RECEIVED`.
+6. A final receipt marks it as `RECEIVED`, or `DISCREPANCY` when any dispatched quantity is still pending.
+7. A final receipt with shortfalls automatically creates a `QUANTITY_DISCREPANCY` incident.
+8. Received quantities cannot exceed the dispatched quantity, and a shipment cannot receive two final receipts.
+
+### Transformations
+
+1. `POST /transformations` consumes each input lot with `TRANSFORMATION_CONSUMPTION`.
+2. The transformation creates output lots directly and registers them with `TRANSFORMATION_OUTPUT`.
+3. Output lot codes must be unique within the company, and the company must own or hold inventory for the input lots.
+4. `POST /transformations/{id}/cancel` appends offsetting `ADJUSTMENT` movements instead of modifying or deleting history.
+
+### Incidents and audit logs
+
+- Incidents can be created manually, updated, searched and resolved. Blocking or recalling a lot also creates an automatic incident.
+- Audit entries are append-only and store `details` as PostgreSQL `jsonb`.
+- `GET /audit-logs` and `/audit-logs/search` are restricted to `SUPER_ADMIN` and `ADMIN`.
+- Operational reads for shipments, receipts, transformations, incidents and traceability are available to `SUPER_ADMIN`, `ADMIN`, `MANAGER` and `OPERATOR`; mutations are restricted to `SUPER_ADMIN`, `ADMIN` and `MANAGER`.
+
+### Traceability and QR
+
+- `GET /traceability/lots/{lotId}` reconstructs a lot history from inventory movements, status changes, shipments, receipts, transformations, incidents, boxes and pallets.
+- `GET /traceability/boxes/{boxId}` and `GET /traceability/pallets/{palletId}` return the hierarchy and related lot histories.
+- `GET /traceability/qr/{qrToken}` accepts the UUID stored in the QR and returns `type` as `LOT`, `BOX` or `PALLET`, plus the corresponding traceability payload.
+- A company only sees traceability records for its own lots, inventory positions and operational documents. `SUPER_ADMIN` sees all companies.
 
 ## Integrated Tools
 
@@ -255,7 +309,13 @@ Data is persisted in ../nexo-chain-db relative to the docker/ folder.
     |   |   |   |   |-- lots/        <- Lots and status history
     |   |   |   |   |-- boxes/       <- Boxes and box-lot links
     |   |   |   |   |-- pallets/     <- Pallets and pallet-box links
-    |   |   |   |   `-- inventory/   <- Movements and balances
+    |   |   |   |   |-- inventory/   <- Movements and balances
+    |   |   |   |   |-- shipments/   <- Shipments and shipment items
+    |   |   |   |   |-- receipts/    <- Receipts and receipt items
+    |   |   |   |   |-- transformations/ <- Transformation inputs and outputs
+    |   |   |   |   |-- incidents/   <- Operational incidents
+    |   |   |   |   |-- audit_logs/  <- Append-only audit trail
+    |   |   |   |   `-- traceability/ <- Lot, box, pallet and QR history
     |   |   |   `-- shared/          <- Exceptions, responses, files, security
     |   |   `-- resources/
     |   |       `-- application.properties

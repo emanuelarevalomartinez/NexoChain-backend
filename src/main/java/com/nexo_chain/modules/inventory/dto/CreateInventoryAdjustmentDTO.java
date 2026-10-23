@@ -8,6 +8,8 @@ import java.util.UUID;
 
 public record CreateInventoryAdjustmentDTO(
 
+        UUID companyId,
+
         @NotNull(message = "Lot ID is required")
         UUID lotId,
 

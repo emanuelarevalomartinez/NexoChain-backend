@@ -76,6 +76,13 @@ public class SecurityConfig {
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "MANAGER", "OPERATOR")
                         .requestMatchers("/product-components/**")
                         .hasAnyRole("SUPER_ADMIN","ADMIN", "MANAGER")
+                        .requestMatchers(HttpMethod.GET, "/shipments/**", "/receipts/**", "/transformations/**",
+                                "/incidents/**", "/traceability/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "MANAGER", "OPERATOR")
+                        .requestMatchers("/shipments/**", "/receipts/**", "/transformations/**", "/incidents/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "MANAGER")
+                        .requestMatchers("/audit-logs/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session ->

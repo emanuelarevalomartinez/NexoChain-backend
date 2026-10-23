@@ -1,6 +1,11 @@
 package com.nexo_chain.modules.lots.lot_status_changes.service;
 
+import com.nexo_chain.modules.audit_logs.service.AuditLogService;
+import com.nexo_chain.modules.incidents.enums.IncidentSeverity;
+import com.nexo_chain.modules.incidents.enums.IncidentType;
+import com.nexo_chain.modules.incidents.service.IncidentService;
 import com.nexo_chain.modules.lots.entity.LotEntity;
+import com.nexo_chain.modules.lots.enums.LotStatus;
 import com.nexo_chain.modules.lots.lot_status_changes.dto.CreateLotStatusChangeDTO;
 import com.nexo_chain.modules.lots.lot_status_changes.dto.LotStatusChangeResponseDTO;
 import com.nexo_chain.modules.lots.lot_status_changes.entity.LotStatusChangeEntity;
@@ -19,6 +24,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -29,6 +35,8 @@ public class LotStatusChangeServiceImpl implements LotStatusChangeService {
     private final LotRepository lotRepository;
     private final UserRepository userRepository;
     private final CurrentUserService currentUserService;
+    private final AuditLogService auditLogService;
+    private final IncidentService incidentService;
 
     @Override
     public PageResponse<LotStatusChangeResponseDTO> findStatusChanges(UUID lotId, int page, int size) {
@@ -79,6 +87,48 @@ public class LotStatusChangeServiceImpl implements LotStatusChangeService {
 
         lot.setStatus(createLotStatusChangeDTO.toStatus());
         lotRepository.saveAndFlush(lot);
+
+        Map<String, Object> details = new java.util.LinkedHashMap<>();
+        details.put("fromStatus", change.getFromStatus().name());
+        details.put("toStatus", change.getToStatus().name());
+        details.put("reason", change.getReason());
+
+        auditLogService.record(
+                "LOT_STATUS_CHANGED",
+                "LOT",
+                lot.getId(),
+                lot.getOriginCompany().getId(),
+                currentUserId,
+                details
+        );
+
+        if (LotStatus.BLOCKED.equals(change.getToStatus())
+                || LotStatus.RECALLED.equals(change.getToStatus())) {
+
+            IncidentType incidentType = LotStatus.RECALLED.equals(change.getToStatus())
+                    ? IncidentType.RECALL
+                    : IncidentType.LOT_BLOCKED;
+
+            IncidentSeverity severity = LotStatus.RECALLED.equals(change.getToStatus())
+                    ? IncidentSeverity.CRITICAL
+                    : IncidentSeverity.HIGH;
+
+            String reason = change.getReason() == null || change.getReason().isBlank()
+                    ? "No reason supplied"
+                    : change.getReason();
+
+            incidentService.createAutomaticIncident(
+                    lot.getOriginCompany(),
+                    lot,
+                    null,
+                    null,
+                    incidentType,
+                    severity,
+                    "Lot " + lot.getLotCode() + " changed to " + change.getToStatus().name()
+                            + ": " + reason,
+                    currentUserId
+            );
+        }
 
         return LotStatusChangeResponseDTO.fromEntity(saved);
     }
