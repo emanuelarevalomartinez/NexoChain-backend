@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -31,6 +32,51 @@ public class ProductComponentController {
                 HttpStatus.CREATED,
                 "Successfully created product component",
                 component
+        );
+    }
+
+    @PostMapping("/bulk")
+    public ResponseEntity<ApiResponse<List<ProductComponentResponseDTO>>> createProductComponents(
+            @Valid @RequestBody ProductComponentsBulkDTO productComponentsBulkDTO
+    ) {
+
+        List<ProductComponentResponseDTO> components =
+                productComponentService.createProductComponents(productComponentsBulkDTO);
+
+        return ResponseHandler.generateResponse(
+                HttpStatus.CREATED,
+                "Successfully created product components",
+                components
+        );
+    }
+
+    @PutMapping("/bulk")
+    public ResponseEntity<ApiResponse<List<ProductComponentResponseDTO>>> replaceProductComponents(
+            @Valid @RequestBody ProductComponentsBulkDTO productComponentsBulkDTO
+    ) {
+
+        List<ProductComponentResponseDTO> components =
+                productComponentService.replaceProductComponents(productComponentsBulkDTO);
+
+        return ResponseHandler.generateResponse(
+                HttpStatus.OK,
+                "Product components replaced successfully",
+                components
+        );
+    }
+
+    @GetMapping("/by-product/{productId}")
+    public ResponseEntity<ApiResponse<List<ProductComponentResponseDTO>>> findProductComponentsByProduct(
+            @PathVariable UUID productId
+    ) {
+
+        List<ProductComponentResponseDTO> components =
+                productComponentService.findProductComponentsByProduct(productId);
+
+        return ResponseHandler.generateResponse(
+                HttpStatus.OK,
+                null,
+                components
         );
     }
 

@@ -14,4 +14,8 @@ public interface LotRepository extends JpaRepository<LotEntity, UUID>, JpaSpecif
     Optional<LotEntity> findByOriginCompanyIdAndLotCode(UUID originCompanyId, String lotCode);
 
     Optional<LotEntity> findByQrToken(UUID qrToken);
+
+    boolean existsByProductId(UUID productId);
+
+    boolean existsByOriginCompanyId(UUID companyId);
 }

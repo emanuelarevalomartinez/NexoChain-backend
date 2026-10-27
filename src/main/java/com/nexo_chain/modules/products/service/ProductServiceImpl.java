@@ -5,6 +5,8 @@ import com.nexo_chain.modules.categories.repository.CategoryRepository;
 import com.nexo_chain.modules.companies.entity.CompanyEntity;
 import com.nexo_chain.modules.companies.enums.CompanyStatus;
 import com.nexo_chain.modules.companies.repository.CompanyRepository;
+import com.nexo_chain.modules.lots.repository.LotRepository;
+import com.nexo_chain.modules.product_components.repository.ProductComponentRepository;
 import com.nexo_chain.modules.products.dto.*;
 import com.nexo_chain.modules.products.entity.ProductEntity;
 import com.nexo_chain.modules.products.repository.ProductRepository;
@@ -13,6 +15,7 @@ import com.nexo_chain.modules.products.repository.specifications.ProductSpecific
 import com.nexo_chain.shared.exceptions.ApplicationException;
 import com.nexo_chain.shared.exceptions.ErrorMessage;
 import com.nexo_chain.shared.files.ImageFolder;
+import com.nexo_chain.modules.audit_logs.service.AuditLogService;
 import com.nexo_chain.shared.files.ImageStorageService;
 import com.nexo_chain.shared.response.PageResponse;
 import com.nexo_chain.shared.security.CurrentUserService;
@@ -26,7 +29,11 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
+
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @AllArgsConstructor
@@ -35,10 +42,14 @@ public class ProductServiceImpl implements ProductService {
     private final ProductRepository productRepository;
     private final CompanyRepository companyRepository;
     private final CategoryRepository categoryRepository;
+    private final LotRepository lotRepository;
+    private final ProductComponentRepository productComponentRepository;
     private final CurrentUserService currentUserService;
     private final ImageStorageService imageStorageService;
+    private final AuditLogService auditLogService;
 
     @Override
+    @Transactional
     public ProductResponseDTO createProduct(CreateProductDTO createProductDTO) {
 
         currentUserService.assertCompanyAccess(createProductDTO.companyId());
@@ -58,14 +69,39 @@ public class ProductServiceImpl implements ProductService {
         newProduct.setActive(createProductDTO.active());
 
         ProductEntity productSaved = this.productRepository.save(newProduct);
+
+        auditLogService.record(
+                "PRODUCT_CREATED",
+                "PRODUCT",
+                productSaved.getId(),
+                productSaved.getCompany().getId(),
+                currentUserService.getCurrentUserId(),
+                Map.of(
+                        "sku", productSaved.getSku(),
+                        "name", productSaved.getName(),
+                        "categoryId", String.valueOf(productSaved.getCategory() != null ? productSaved.getCategory().getId() : null),
+                        "unitOfMeasure", productSaved.getUnitOfMeasure().name(),
+                        "active", productSaved.getActive()
+                )
+        );
+
         return ProductResponseDTO.fromEntity(productSaved);
     }
 
     @Override
+    @Transactional
     public ProductResponseDTO updateProduct(UUID id, UpdateProductDTO updateProductDTO) {
 
         ProductEntity findProduct = this.findProductEntityById(id);
         assertProductAccess(findProduct);
+
+        UUID previousCompanyId = findProduct.getCompany().getId();
+        String previousSku = findProduct.getSku();
+        String previousName = findProduct.getName();
+        String previousDescription = findProduct.getDescription() != null ? findProduct.getDescription() : "";
+        UUID previousCategoryId = findProduct.getCategory() != null ? findProduct.getCategory().getId() : null;
+        String previousUnitOfMeasure = findProduct.getUnitOfMeasure().name();
+        Boolean previousActive = findProduct.getActive();
 
         UUID finalCompanyId = updateProductDTO.companyId() != null ? updateProductDTO.companyId() : findProduct.getCompany().getId();
 
@@ -112,6 +148,31 @@ public class ProductServiceImpl implements ProductService {
         }
 
         ProductEntity productUpdated = this.productRepository.save(findProduct);
+
+        auditLogService.record(
+                "PRODUCT_UPDATED",
+                "PRODUCT",
+                productUpdated.getId(),
+                productUpdated.getCompany().getId(),
+                currentUserService.getCurrentUserId(),
+                new LinkedHashMap<>() {{
+                    put("previousCompanyId", previousCompanyId);
+                    put("companyId", productUpdated.getCompany().getId());
+                    put("previousSku", previousSku);
+                    put("sku", productUpdated.getSku());
+                    put("previousName", previousName);
+                    put("name", productUpdated.getName());
+                    put("previousDescription", previousDescription);
+                    put("description", productUpdated.getDescription() != null ? productUpdated.getDescription() : "");
+                    put("previousCategoryId", String.valueOf(previousCategoryId));
+                    put("categoryId", String.valueOf(productUpdated.getCategory() != null ? productUpdated.getCategory().getId() : null));
+                    put("previousUnitOfMeasure", previousUnitOfMeasure);
+                    put("unitOfMeasure", productUpdated.getUnitOfMeasure().name());
+                    put("previousActive", previousActive);
+                    put("active", productUpdated.getActive());
+                }}
+        );
+
         return ProductResponseDTO.fromEntity(productUpdated);
     }
 
@@ -150,19 +211,50 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @Transactional
     public void deleteProduct(UUID id) {
 
         ProductEntity product = this.findProductEntityById(id);
         assertProductAccess(product);
 
-        if (product.getImageFileName() != null) {
-            imageStorageService.deleteImage(product.getImageFileName(), ImageFolder.PRODUCTS);
+        if (lotRepository.existsByProductId(id)) {
+            throw new ApplicationException(ErrorMessage.PRODUCT_HAS_LOTS, id);
         }
 
+        if (productComponentRepository.existsByComponentProductId(id)) {
+            throw new ApplicationException(ErrorMessage.PRODUCT_USED_AS_COMPONENT, id);
+        }
+
+        UUID companyId = product.getCompany().getId();
+        String sku = product.getSku();
+        String name = product.getName();
+        String imageFileName = product.getImageFileName();
+
+        productComponentRepository.deleteAllByProductId(id);
+        productComponentRepository.flush();
+
         productRepository.deleteById(product.getId());
+        productRepository.flush();
+
+        if (imageFileName != null) {
+            imageStorageService.deleteImage(imageFileName, ImageFolder.PRODUCTS);
+        }
+
+        auditLogService.record(
+                "PRODUCT_DELETED",
+                "PRODUCT",
+                id,
+                companyId,
+                currentUserService.getCurrentUserId(),
+                Map.of(
+                        "sku", sku,
+                        "name", name
+                )
+        );
     }
 
     @Override
+    @Transactional
     public ProductResponseDTO uploadProductImage(UUID id, MultipartFile file) {
 
         ProductEntity product = this.findProductEntityById(id);
@@ -178,10 +270,20 @@ public class ProductServiceImpl implements ProductService {
             imageStorageService.deleteImage(oldFileName, ImageFolder.PRODUCTS);
         }
 
+        auditLogService.record(
+                "PRODUCT_IMAGE_UPLOADED",
+                "PRODUCT",
+                saved.getId(),
+                saved.getCompany().getId(),
+                currentUserService.getCurrentUserId(),
+                Map.of("previousImageFileName", oldFileName != null ? oldFileName : "", "imageFileName", newFileName)
+        );
+
         return ProductResponseDTO.fromEntity(saved);
     }
 
     @Override
+    @Transactional
     public ProductResponseDTO deleteProductImage(UUID id) {
 
         ProductEntity product = this.findProductEntityById(id);
@@ -191,10 +293,22 @@ public class ProductServiceImpl implements ProductService {
             throw new ApplicationException(ErrorMessage.IMAGE_NOT_FOUND, id);
         }
 
-        imageStorageService.deleteImage(product.getImageFileName(), ImageFolder.PRODUCTS);
+        String oldFileName = product.getImageFileName();
+        imageStorageService.deleteImage(oldFileName, ImageFolder.PRODUCTS);
         product.setImageFileName(null);
 
-        return ProductResponseDTO.fromEntity(productRepository.save(product));
+        ProductEntity saved = productRepository.save(product);
+
+        auditLogService.record(
+                "PRODUCT_IMAGE_DELETED",
+                "PRODUCT",
+                saved.getId(),
+                saved.getCompany().getId(),
+                currentUserService.getCurrentUserId(),
+                Map.of("imageFileName", oldFileName)
+        );
+
+        return ProductResponseDTO.fromEntity(saved);
     }
 
     @Override

@@ -16,6 +16,8 @@ public interface CategoryRepository extends JpaRepository<CategoryEntity, UUID>,
 
     Optional<CategoryEntity> findByCompanyIdAndName(UUID companyId, String name);
 
+    boolean existsByCompanyId(UUID companyId);
+
     @Query("SELECT c FROM CategoryEntity c")
     Page<CategoryEntity> findAllCategoriesPaged(Pageable pageable);
 }

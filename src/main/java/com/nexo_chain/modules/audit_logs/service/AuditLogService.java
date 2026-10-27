@@ -12,6 +12,9 @@ public interface AuditLogService {
     void record(String action, String entityType, UUID entityId,
                 UUID companyId, UUID userId, Map<String, Object> details);
 
+    void recordFailure(String action, String entityType, UUID entityId,
+                       UUID companyId, UUID userId, Map<String, Object> details);
+
     AuditLogResponseDTO findAuditLogById(UUID id);
 
     PageResponse<AuditLogResponseDTO> findAllAuditLogs(int page, int size);

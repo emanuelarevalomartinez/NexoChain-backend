@@ -15,6 +15,9 @@ public interface PalletBoxRepository extends JpaRepository<PalletBoxEntity, UUID
 
     boolean existsByBoxId(UUID boxId);
 
+    void deleteAllByBoxId(UUID boxId);
+    void deleteAllByPalletId(UUID palletId);
+
     Optional<PalletBoxEntity> findByBoxId(UUID boxId);
 
     List<PalletBoxEntity> findAllByPalletId(UUID palletId);

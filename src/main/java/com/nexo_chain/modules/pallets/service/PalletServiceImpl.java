@@ -7,6 +7,7 @@ import com.nexo_chain.modules.pallets.dto.*;
 import com.nexo_chain.modules.pallets.entity.PalletEntity;
 import com.nexo_chain.modules.pallets.enums.PalletStatus;
 import com.nexo_chain.modules.pallet_boxes.repository.PalletBoxRepository;
+import com.nexo_chain.modules.audit_logs.service.AuditLogService;
 import com.nexo_chain.modules.pallets.repository.PalletRepository;
 import com.nexo_chain.modules.pallets.repository.specifications.PalletSpecifications;
 import com.nexo_chain.shared.exceptions.ApplicationException;
@@ -20,6 +21,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Map;
 
 import java.util.UUID;
 
@@ -31,8 +35,10 @@ public class PalletServiceImpl implements PalletService {
     private final CompanyRepository companyRepository;
     private final PalletBoxRepository palletBoxRepository;
     private final CurrentUserService currentUserService;
+    private final AuditLogService auditLogService;
 
     @Override
+    @Transactional
     public PalletResponseDTO createPallet(CreatePalletDTO createPalletDTO) {
 
         UUID companyId = currentUserService.resolveCompanyId(createPalletDTO.companyId());
@@ -46,14 +52,32 @@ public class PalletServiceImpl implements PalletService {
         pallet.setStatus(createPalletDTO.status() != null ? createPalletDTO.status() : PalletStatus.OPEN);
         pallet.setQrToken(UUID.randomUUID());
 
-        return PalletResponseDTO.fromEntity(palletRepository.save(pallet));
+        PalletEntity saved = palletRepository.save(pallet);
+
+        auditLogService.record(
+                "PALLET_CREATED",
+                "PALLET",
+                saved.getId(),
+                saved.getCompany().getId(),
+                currentUserService.getCurrentUserId(),
+                Map.of(
+                        "palletCode", saved.getPalletCode(),
+                        "status", saved.getStatus().name()
+                )
+        );
+
+        return PalletResponseDTO.fromEntity(saved);
     }
 
     @Override
+    @Transactional
     public PalletResponseDTO updatePallet(UUID id, UpdatePalletDTO updatePalletDTO) {
 
         PalletEntity pallet = findPalletEntityById(id);
         assertPalletAccess(pallet);
+
+        String previousPalletCode = pallet.getPalletCode();
+        String previousStatus = pallet.getStatus().name();
 
         if (updatePalletDTO.palletCode() != null
                 && !updatePalletDTO.palletCode().equals(pallet.getPalletCode())) {
@@ -65,7 +89,23 @@ public class PalletServiceImpl implements PalletService {
             pallet.setStatus(updatePalletDTO.status());
         }
 
-        return PalletResponseDTO.fromEntity(palletRepository.save(pallet));
+        PalletEntity saved = palletRepository.save(pallet);
+
+        auditLogService.record(
+                "PALLET_UPDATED",
+                "PALLET",
+                saved.getId(),
+                saved.getCompany().getId(),
+                currentUserService.getCurrentUserId(),
+                Map.of(
+                        "previousPalletCode", previousPalletCode,
+                        "palletCode", saved.getPalletCode(),
+                        "previousStatus", previousStatus,
+                        "status", saved.getStatus().name()
+                )
+        );
+
+        return PalletResponseDTO.fromEntity(saved);
     }
 
     @Override
@@ -118,16 +158,27 @@ public class PalletServiceImpl implements PalletService {
     }
 
     @Override
+    @Transactional
     public void deletePallet(UUID id) {
 
         PalletEntity pallet = findPalletEntityById(id);
         assertPalletAccess(pallet);
 
-        if (palletBoxRepository.existsByPalletId(id)) {
-            throw new ApplicationException(ErrorMessage.PALLET_HAS_BOXES, id);
-        }
+        UUID companyId = pallet.getCompany().getId();
+        String palletCode = pallet.getPalletCode();
+
+        palletBoxRepository.deleteAllByPalletId(id);
 
         palletRepository.deleteById(id);
+
+        auditLogService.record(
+                "PALLET_DELETED",
+                "PALLET",
+                id,
+                companyId,
+                currentUserService.getCurrentUserId(),
+                Map.of("palletCode", palletCode)
+        );
     }
 
     private Specification<PalletEntity> allowedPalletsSpecification() {

@@ -12,9 +12,13 @@ import com.nexo_chain.modules.companies.repository.CompanyRepository;
 import com.nexo_chain.modules.pallet_boxes.repository.PalletBoxRepository;
 import com.nexo_chain.shared.exceptions.ApplicationException;
 import com.nexo_chain.shared.exceptions.ErrorMessage;
+import com.nexo_chain.modules.audit_logs.service.AuditLogService;
 import com.nexo_chain.shared.response.PageResponse;
 import com.nexo_chain.shared.security.CurrentUserService;
 import lombok.AllArgsConstructor;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Map;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -33,8 +37,10 @@ public class BoxServiceImpl implements BoxService {
     private final BoxLotRepository boxLotRepository;
     private final PalletBoxRepository palletBoxRepository;
     private final CurrentUserService currentUserService;
+    private final AuditLogService auditLogService;
 
     @Override
+    @Transactional
     public BoxResponseDTO createBox(CreateBoxDTO createBoxDTO) {
 
         UUID companyId = currentUserService.resolveCompanyId(createBoxDTO.companyId());
@@ -48,14 +54,32 @@ public class BoxServiceImpl implements BoxService {
         box.setStatus(createBoxDTO.status() != null ? createBoxDTO.status() : BoxStatus.OPEN);
         box.setQrToken(UUID.randomUUID());
 
-        return BoxResponseDTO.fromEntity(boxRepository.save(box));
+        BoxEntity saved = boxRepository.save(box);
+
+        auditLogService.record(
+                "BOX_CREATED",
+                "BOX",
+                saved.getId(),
+                saved.getCompany().getId(),
+                currentUserService.getCurrentUserId(),
+                Map.of(
+                        "boxCode", saved.getBoxCode(),
+                        "status", saved.getStatus().name()
+                )
+        );
+
+        return BoxResponseDTO.fromEntity(saved);
     }
 
     @Override
+    @Transactional
     public BoxResponseDTO updateBox(UUID id, UpdateBoxDTO updateBoxDTO) {
 
         BoxEntity box = findBoxEntityById(id);
         assertBoxAccess(box);
+
+        String previousBoxCode = box.getBoxCode();
+        String previousStatus = box.getStatus().name();
 
         if (updateBoxDTO.boxCode() != null && !updateBoxDTO.boxCode().equals(box.getBoxCode())) {
             verifyBoxCodeUniqueness(updateBoxDTO.boxCode(), id);
@@ -66,7 +90,23 @@ public class BoxServiceImpl implements BoxService {
             box.setStatus(updateBoxDTO.status());
         }
 
-        return BoxResponseDTO.fromEntity(boxRepository.save(box));
+        BoxEntity saved = boxRepository.save(box);
+
+        auditLogService.record(
+                "BOX_UPDATED",
+                "BOX",
+                saved.getId(),
+                saved.getCompany().getId(),
+                currentUserService.getCurrentUserId(),
+                Map.of(
+                        "previousBoxCode", previousBoxCode,
+                        "boxCode", saved.getBoxCode(),
+                        "previousStatus", previousStatus,
+                        "status", saved.getStatus().name()
+                )
+        );
+
+        return BoxResponseDTO.fromEntity(saved);
     }
 
     @Override
@@ -119,20 +159,29 @@ public class BoxServiceImpl implements BoxService {
     }
 
     @Override
+    @Transactional
     public void deleteBox(UUID id) {
 
         BoxEntity box = findBoxEntityById(id);
         assertBoxAccess(box);
 
-        if (boxLotRepository.existsByBoxId(id)) {
-            throw new ApplicationException(ErrorMessage.BOX_HAS_LOTS, id);
-        }
+        UUID companyId = box.getCompany().getId();
+        String boxCode = box.getBoxCode();
 
-        if (palletBoxRepository.existsByBoxId(id)) {
-            throw new ApplicationException(ErrorMessage.BOX_HAS_PALLET, id);
-        }
+        // Cascades: remove packaging links and pallet link. Lots and pallets themselves remain.
+        boxLotRepository.deleteAllByBoxId(id);
+        palletBoxRepository.deleteAllByBoxId(id);
 
         boxRepository.deleteById(id);
+
+        auditLogService.record(
+                "BOX_DELETED",
+                "BOX",
+                id,
+                companyId,
+                currentUserService.getCurrentUserId(),
+                Map.of("boxCode", boxCode)
+        );
     }
 
     private Specification<BoxEntity> allowedBoxesSpecification() {

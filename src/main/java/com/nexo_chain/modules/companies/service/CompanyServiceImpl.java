@@ -8,9 +8,20 @@ import com.nexo_chain.modules.companies.repository.CompanyRepository;
 import com.nexo_chain.modules.companies.repository.specifications.CompanySpecifications;
 import com.nexo_chain.shared.exceptions.ApplicationException;
 import com.nexo_chain.shared.exceptions.ErrorMessage;
+import com.nexo_chain.modules.audit_logs.service.AuditLogService;
+import com.nexo_chain.modules.categories.repository.CategoryRepository;
+import com.nexo_chain.modules.lots.repository.LotRepository;
+import com.nexo_chain.modules.products.repository.ProductRepository;
+import com.nexo_chain.modules.users.repository.UserRepository;
 import com.nexo_chain.shared.response.PageResponse;
+import com.nexo_chain.shared.security.CurrentUserService;
+import com.nexo_chain.shared.security.CurrentUserService;
 import lombok.AllArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -24,8 +35,15 @@ import java.util.UUID;
 public class CompanyServiceImpl implements CompanyService {
 
     private final CompanyRepository companyRepository;
+    private final UserRepository userRepository;
+    private final CategoryRepository categoryRepository;
+    private final ProductRepository productRepository;
+    private final LotRepository lotRepository;
+    private final CurrentUserService currentUserService;
+    private final AuditLogService auditLogService;
 
     @Override
+    @Transactional
     public CompanyResponseDTO registerCompany(RegisterCompanyDTO registerCompanyDTO) {
 
         verifyNameUniqueness(registerCompanyDTO.name(), null);
@@ -42,10 +60,25 @@ public class CompanyServiceImpl implements CompanyService {
         newCompany.setStatus(CompanyStatus.INACTIVE);
 
         CompanyEntity companySaved = this.companyRepository.save(newCompany);
+
+        auditLogService.record(
+                "COMPANY_REGISTERED",
+                "COMPANY",
+                companySaved.getId(),
+                companySaved.getId(),
+                null,
+                Map.of(
+                        "name", companySaved.getName(),
+                        "taxIdentifier", companySaved.getTaxIdentifier(),
+                        "status", companySaved.getStatus().name()
+                )
+        );
+
         return CompanyResponseDTO.fromEntity(companySaved);
     }
 
     @Override
+    @Transactional
     public CompanyResponseDTO createCompany(CreateCompanyDTO createCompanyDTO) {
 
         verifyNameUniqueness(createCompanyDTO.name(), null);
@@ -62,13 +95,35 @@ public class CompanyServiceImpl implements CompanyService {
         newCompany.setStatus(createCompanyDTO.status());
 
         CompanyEntity companySaved = this.companyRepository.save(newCompany);
+
+        auditLogService.record(
+                "COMPANY_CREATED",
+                "COMPANY",
+                companySaved.getId(),
+                companySaved.getId(),
+                currentUserService.getCurrentUserId(),
+                Map.of(
+                        "name", companySaved.getName(),
+                        "taxIdentifier", companySaved.getTaxIdentifier(),
+                        "status", companySaved.getStatus().name()
+                )
+        );
+
         return CompanyResponseDTO.fromEntity(companySaved);
     }
 
     @Override
+    @Transactional
     public CompanyResponseDTO updateCompany(UUID id, UpdateCompanyDTO updateCompanyDTO) {
 
         CompanyEntity findCompany = this.findCompanyEntityById(id);
+
+        String previousName = findCompany.getName();
+        String previousTaxIdentifier = findCompany.getTaxIdentifier();
+        String previousEmail = findCompany.getEmail();
+        String previousPhone = findCompany.getPhone();
+        String previousAddress = findCompany.getAddress();
+        String previousStatus = findCompany.getStatus().name();
 
         if (updateCompanyDTO.name() != null && !updateCompanyDTO.name().equals(findCompany.getName())) {
             verifyNameUniqueness(updateCompanyDTO.name(), id);
@@ -99,6 +154,29 @@ public class CompanyServiceImpl implements CompanyService {
         }
 
         CompanyEntity companyUpdated = this.companyRepository.save(findCompany);
+
+        auditLogService.record(
+                "COMPANY_UPDATED",
+                "COMPANY",
+                companyUpdated.getId(),
+                companyUpdated.getId(),
+                currentUserService.getCurrentUserId(),
+                new LinkedHashMap<>() {{
+                    put("previousName", previousName);
+                    put("name", companyUpdated.getName());
+                    put("previousTaxIdentifier", previousTaxIdentifier);
+                    put("taxIdentifier", companyUpdated.getTaxIdentifier());
+                    put("previousEmail", previousEmail);
+                    put("email", companyUpdated.getEmail());
+                    put("previousPhone", previousPhone);
+                    put("phone", companyUpdated.getPhone());
+                    put("previousAddress", previousAddress);
+                    put("address", companyUpdated.getAddress());
+                    put("previousStatus", previousStatus);
+                    put("status", companyUpdated.getStatus().name());
+                }}
+        );
+
         return CompanyResponseDTO.fromEntity(companyUpdated);
     }
 
@@ -163,9 +241,33 @@ public class CompanyServiceImpl implements CompanyService {
     }
 
     @Override
+    @Transactional
     public void deleteCompany(UUID id) {
         CompanyEntity company = this.findCompanyEntityById(id);
+
+        if (userRepository.existsByCompanyId(id)
+                || categoryRepository.existsByCompanyId(id)
+                || productRepository.existsByCompanyId(id)
+                || lotRepository.existsByOriginCompanyId(id)) {
+            throw new ApplicationException(ErrorMessage.COMPANY_HAS_DEPENDENCIES, id);
+        }
+
+        String name = company.getName();
+        String taxIdentifier = company.getTaxIdentifier();
+
         companyRepository.deleteById(company.getId());
+
+        auditLogService.record(
+                "COMPANY_DELETED",
+                "COMPANY",
+                id,
+                null,
+                currentUserService.getCurrentUserId(),
+                Map.of(
+                        "name", name,
+                        "taxIdentifier", taxIdentifier
+                )
+        );
     }
 
     private void verifyNameUniqueness(String name, UUID currentId) {

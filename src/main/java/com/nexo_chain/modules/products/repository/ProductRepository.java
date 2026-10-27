@@ -18,6 +18,8 @@ public interface ProductRepository extends JpaRepository<ProductEntity, UUID>, J
 
     boolean existsByCategoryId(UUID categoryId);
 
+    boolean existsByCompanyId(UUID companyId);
+
     @Query("SELECT p FROM ProductEntity p")
     Page<ProductEntity> findAllProductsPaged(Pageable pageable);
 }

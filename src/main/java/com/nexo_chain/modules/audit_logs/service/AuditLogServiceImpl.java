@@ -39,6 +39,20 @@ public class AuditLogServiceImpl implements AuditLogService {
     public void record(String action, String entityType, UUID entityId,
                        UUID companyId, UUID userId, Map<String, Object> details) {
 
+        saveAuditLog(action, entityType, entityId, companyId, userId, details);
+    }
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    public void recordFailure(String action, String entityType, UUID entityId,
+                              UUID companyId, UUID userId, Map<String, Object> details) {
+
+        saveAuditLog(action, entityType, entityId, companyId, userId, details);
+    }
+
+    private void saveAuditLog(String action, String entityType, UUID entityId,
+                              UUID companyId, UUID userId, Map<String, Object> details) {
+
         AuditLogEntity log = new AuditLogEntity();
         log.setAction(action);
         log.setEntityType(entityType);

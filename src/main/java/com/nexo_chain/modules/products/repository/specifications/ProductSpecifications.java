@@ -50,4 +50,13 @@ public class ProductSpecifications {
         return (root, query, criteriaBuilder) ->
                 criteriaBuilder.isTrue(root.get("active"));
     }
+
+    public static Specification<ProductEntity> hasActive(Boolean active) {
+        return (root, query, criteriaBuilder) -> {
+            if (active == null) {
+                return criteriaBuilder.conjunction();
+            }
+            return criteriaBuilder.equal(root.get("active"), active);
+        };
+    }
 }

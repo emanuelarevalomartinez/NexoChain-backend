@@ -33,6 +33,22 @@ public class CurrentUserService {
         return getCurrentUserDetails().getId();
     }
 
+    public UUID getCurrentUserIdOrNull() {
+        try {
+            return getCurrentUserId();
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    public UUID getCurrentCompanyIdOrNull() {
+        try {
+            return getCurrentCompanyId();
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
     public UserRole getCurrentRole() {
 
         String authority = getCurrentUserDetails()

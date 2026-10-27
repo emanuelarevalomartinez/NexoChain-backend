@@ -13,6 +13,7 @@ import com.nexo_chain.modules.users.enums.UserRole;
 import com.nexo_chain.shared.exceptions.ApplicationException;
 import com.nexo_chain.shared.exceptions.ErrorMessage;
 import com.nexo_chain.modules.auth.dto.RegisterUserDTO;
+import com.nexo_chain.modules.audit_logs.service.AuditLogService;
 import com.nexo_chain.modules.users.repository.UserRepository;
 import com.nexo_chain.modules.users.repository.specifications.UserSpecifications;
 import com.nexo_chain.shared.response.PageResponse;
@@ -25,8 +26,11 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -39,8 +43,10 @@ public class UserServiceImpl implements UserService {
     private final RefreshTokenService refreshTokenService;
     private final CompanyRepository companyRepository;
     private final CurrentUserService currentUserService;
+    private final AuditLogService auditLogService;
 
     @Override
+    @Transactional
     public void registerUser(RegisterUserDTO registerUserDto) {
 
         if (userRepository.findByFullName(registerUserDto.fullName()).isPresent()) {
@@ -63,15 +69,39 @@ public class UserServiceImpl implements UserService {
         newUser.setRole(registerUserDto.role());
         newUser.setActive(false);
 
-        this.userRepository.save(newUser);
+        UserEntity userSaved = this.userRepository.save(newUser);
+
+        auditLogService.record(
+                "AUTH_USER_REGISTERED",
+                "USER",
+                userSaved.getId(),
+                userSaved.getCompany() != null ? userSaved.getCompany().getId() : null,
+                null,
+                Map.of(
+                        "email", userSaved.getEmail(),
+                        "role", userSaved.getRole().name(),
+                        "active", userSaved.getActive()
+                )
+        );
     }
 
     @Override
     @Transactional
     public LoginResponseDTO loginUser(LoginUserDTO loginUserDTO) {
 
-        UserEntity user = this.userRepository.findByEmail(loginUserDTO.email())
-                .orElseThrow(() -> new ApplicationException(ErrorMessage.INVALID_CREDENTIALS, ""));
+        UserEntity user = this.userRepository.findByEmail(loginUserDTO.email()).orElse(null);
+
+        if (user == null) {
+            auditLogService.recordFailure(
+                    "AUTH_LOGIN_FAILED",
+                    "AUTH",
+                    null,
+                    null,
+                    null,
+                    Map.of("email", loginUserDTO.email(), "reason", "INVALID_CREDENTIALS")
+            );
+            throw new ApplicationException(ErrorMessage.INVALID_CREDENTIALS, "");
+        }
 
         boolean passwordMatch = passwordEncoder.matches(
                 loginUserDTO.password(),
@@ -79,10 +109,26 @@ public class UserServiceImpl implements UserService {
         );
 
         if (!passwordMatch) {
+            auditLogService.recordFailure(
+                    "AUTH_LOGIN_FAILED",
+                    "AUTH",
+                    user.getId(),
+                    user.getCompany() != null ? user.getCompany().getId() : null,
+                    user.getId(),
+                    Map.of("email", loginUserDTO.email(), "reason", "INVALID_CREDENTIALS")
+            );
             throw new ApplicationException(ErrorMessage.INVALID_CREDENTIALS, "");
         }
 
         if (!user.getActive()) {
+            auditLogService.recordFailure(
+                    "AUTH_LOGIN_FAILED",
+                    "AUTH",
+                    user.getId(),
+                    user.getCompany() != null ? user.getCompany().getId() : null,
+                    user.getId(),
+                    Map.of("email", loginUserDTO.email(), "reason", "USER_INACTIVE")
+            );
             throw new ApplicationException(ErrorMessage.USER_INACTIVE, "");
         }
 
@@ -91,10 +137,20 @@ public class UserServiceImpl implements UserService {
 
         UserEntity userSaved = this.userRepository.save(user);
 
+        auditLogService.record(
+                "AUTH_LOGIN_SUCCESS",
+                "AUTH",
+                userSaved.getId(),
+                userSaved.getCompany() != null ? userSaved.getCompany().getId() : null,
+                userSaved.getId(),
+                Map.of("email", userSaved.getEmail(), "role", userSaved.getRole().name())
+        );
+
        return LoginResponseDTO.fromEntity(userSaved, accessToken, refreshToken);
     }
 
     @Override
+    @Transactional
     public UserResponseDTO createUser(CreateUserDTO createUserDTO) {
 
         assertCanManageRoleAndCompany(createUserDTO.companyId(), createUserDTO.role());
@@ -121,14 +177,35 @@ public class UserServiceImpl implements UserService {
         newUser.setActive(createUserDTO.isActive());
 
         UserEntity userSaved = this.userRepository.save(newUser);
+
+        auditLogService.record(
+                "USER_CREATED",
+                "USER",
+                userSaved.getId(),
+                userSaved.getCompany() != null ? userSaved.getCompany().getId() : null,
+                currentUserService.getCurrentUserId(),
+                Map.of(
+                        "email", userSaved.getEmail(),
+                        "role", userSaved.getRole().name(),
+                        "active", userSaved.getActive()
+                )
+        );
+
         return UserResponseDTO.fromEntity(userSaved);
     }
 
     @Override
+    @Transactional
     public UserResponseDTO updateUser(UUID id, UpdateUserDTO updateUserDTO) {
 
         UserEntity findUser = this.findUserEntityById(id);
         assertUserAccess(findUser);
+
+        UUID previousCompanyId = findUser.getCompany() != null ? findUser.getCompany().getId() : null;
+        String previousFullName = findUser.getFullName();
+        String previousEmail = findUser.getEmail();
+        UserRole previousRole = findUser.getRole();
+        Boolean previousActive = findUser.getActive();
 
         if (updateUserDTO.role() != null) {
             assertCanManageRoleAndCompany(updateUserDTO.companyId(), updateUserDTO.role());
@@ -183,6 +260,27 @@ public class UserServiceImpl implements UserService {
         }
 
         UserEntity userUpdated = this.userRepository.save(findUser);
+
+        auditLogService.record(
+                "USER_UPDATED",
+                "USER",
+                userUpdated.getId(),
+                userUpdated.getCompany() != null ? userUpdated.getCompany().getId() : null,
+                currentUserService.getCurrentUserId(),
+                new LinkedHashMap<>() {{
+                    put("previousFullName", previousFullName);
+                    put("fullName", userUpdated.getFullName());
+                    put("previousEmail", previousEmail);
+                    put("email", userUpdated.getEmail());
+                    put("previousRole", previousRole.name());
+                    put("role", userUpdated.getRole().name());
+                    put("previousActive", previousActive);
+                    put("active", userUpdated.getActive());
+                    put("previousCompanyId", String.valueOf(previousCompanyId));
+                    put("companyId", String.valueOf(userUpdated.getCompany() != null ? userUpdated.getCompany().getId() : null));
+                }}
+        );
+
         return UserResponseDTO.fromEntity(userUpdated);
     }
 
@@ -255,10 +353,37 @@ public class UserServiceImpl implements UserService {
 
 
     @Override
+    @Transactional
     public void deleteUser(UUID id) {
         UserEntity user = this.findUserEntityById(id);
         assertUserAccess(user);
-        userRepository.deleteById(user.getId());
+
+        UUID companyId = user.getCompany() != null ? user.getCompany().getId() : null;
+        String fullName = user.getFullName();
+        String email = user.getEmail();
+        UUID actorUserId = currentUserService.getCurrentUserIdOrNull();
+        UUID actorCompanyId = currentUserService.getCurrentCompanyIdOrNull();
+
+        try {
+            userRepository.deleteById(user.getId());
+            userRepository.flush();
+        } catch (DataIntegrityViolationException ex) {
+            throw new ApplicationException(ErrorMessage.USER_HAS_DEPENDENCIES, id);
+        }
+
+        auditLogService.record(
+                "USER_DELETED",
+                "USER",
+                id,
+                companyId,
+                null,
+                Map.of(
+                        "fullName", fullName,
+                        "email", email,
+                        "actorUserId", String.valueOf(actorUserId),
+                        "actorCompanyId", String.valueOf(actorCompanyId)
+                )
+        );
     }
 
     @Override

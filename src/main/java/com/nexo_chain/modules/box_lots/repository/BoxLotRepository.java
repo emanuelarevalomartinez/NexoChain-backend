@@ -12,6 +12,9 @@ import java.util.UUID;
 public interface BoxLotRepository extends JpaRepository<BoxLotEntity, BoxLotId> {
     boolean existsByBoxId(UUID boxId);
     boolean existsByLotId(UUID lotId);
+
+    void deleteAllByBoxId(UUID boxId);
+    void deleteAllByLotId(UUID lotId);
     List<BoxLotEntity> findAllByBoxId(UUID boxId);
     List<BoxLotEntity> findAllByLotId(UUID lotId);
 }

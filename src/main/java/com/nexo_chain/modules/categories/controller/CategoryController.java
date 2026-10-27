@@ -2,6 +2,7 @@ package com.nexo_chain.modules.categories.controller;
 
 import com.nexo_chain.modules.categories.dto.*;
 import com.nexo_chain.modules.categories.service.CategoryService;
+import com.nexo_chain.modules.products.dto.ProductResponseDTO;
 import com.nexo_chain.shared.response.ApiResponse;
 import com.nexo_chain.shared.response.PageResponse;
 import com.nexo_chain.shared.response.ResponseHandler;
@@ -65,6 +66,27 @@ public class CategoryController {
                 HttpStatus.OK,
                 null,
                 categories
+        );
+    }
+
+    @GetMapping("{id}/products")
+    public ResponseEntity<ApiResponse<PageResponse<ProductResponseDTO>>> findProductsByCategory(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "true") boolean ascending,
+            @RequestParam(required = false) String searchTerm,
+            @RequestParam(required = false) Boolean active
+    ) {
+
+        PageResponse<ProductResponseDTO> products = categoryService.findProductsByCategory(
+                id, page, size, ascending, searchTerm, active
+        );
+
+        return ResponseHandler.generateResponse(
+                HttpStatus.OK,
+                null,
+                products
         );
     }
 

@@ -8,6 +8,7 @@ import com.nexo_chain.modules.lots.dto.*;
 import com.nexo_chain.modules.lots.entity.LotEntity;
 import com.nexo_chain.modules.lots.enums.LotQuality;
 import com.nexo_chain.modules.lots.enums.LotStatus;
+import com.nexo_chain.modules.box_lots.repository.BoxLotRepository;
 import com.nexo_chain.modules.lots.repository.LotRepository;
 import com.nexo_chain.modules.lots.repository.specifications.LotSpecifications;
 import com.nexo_chain.modules.products.entity.ProductEntity;
@@ -40,6 +41,7 @@ import java.util.UUID;
 public class LotServiceImpl implements LotService {
 
     private final LotRepository lotRepository;
+    private final BoxLotRepository boxLotRepository;
     private final ProductRepository productRepository;
     private final CompanyRepository companyRepository;
     private final UserRepository userRepository;
@@ -212,14 +214,21 @@ public class LotServiceImpl implements LotService {
             throw new ApplicationException(ErrorMessage.LOT_HAS_INVENTORY_RECORDS, id);
         }
 
+        UUID companyId = lot.getOriginCompany().getId();
+        String lotCode = lot.getLotCode();
+
         if (lot.getImageFileName() != null) {
             imageStorageService.deleteImage(lot.getImageFileName(), ImageFolder.LOTS);
         }
 
-        UUID companyId = lot.getOriginCompany().getId();
-        String lotCode = lot.getLotCode();
+        boxLotRepository.deleteAllByLotId(id);
 
-        lotRepository.deleteById(lot.getId());
+        try {
+            lotRepository.deleteById(lot.getId());
+            lotRepository.flush();
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            throw new ApplicationException(ErrorMessage.LOT_HAS_DEPENDENCIES, id);
+        }
 
         auditLogService.record(
                 "LOT_DELETED",

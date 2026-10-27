@@ -7,11 +7,17 @@ import com.nexo_chain.modules.categories.repository.specifications.CategorySpeci
 import com.nexo_chain.modules.companies.entity.CompanyEntity;
 import com.nexo_chain.modules.companies.enums.CompanyStatus;
 import com.nexo_chain.modules.companies.repository.CompanyRepository;
+import com.nexo_chain.modules.products.dto.ProductResponseDTO;
+import com.nexo_chain.modules.products.entity.ProductEntity;
 import com.nexo_chain.modules.products.repository.ProductRepository;
+import com.nexo_chain.modules.products.repository.specifications.ProductSpecifications;
 import com.nexo_chain.shared.exceptions.ApplicationException;
 import com.nexo_chain.shared.exceptions.ErrorMessage;
+import com.nexo_chain.modules.audit_logs.service.AuditLogService;
 import com.nexo_chain.shared.response.PageResponse;
 import com.nexo_chain.shared.security.CurrentUserService;
+
+import java.util.Map;
 import lombok.AllArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -19,6 +25,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
@@ -30,8 +37,10 @@ public class CategoryServiceImpl implements CategoryService {
     private final CompanyRepository companyRepository;
     private final ProductRepository productRepository;
     private final CurrentUserService currentUserService;
+    private final AuditLogService auditLogService;
 
     @Override
+    @Transactional
     public CategoryResponseDTO createCategory(CreateCategoryDTO createCategoryDTO) {
 
         currentUserService.assertCompanyAccess(createCategoryDTO.companyId());
@@ -47,14 +56,33 @@ public class CategoryServiceImpl implements CategoryService {
         newCategory.setActive(createCategoryDTO.active());
 
         CategoryEntity categorySaved = this.categoryRepository.save(newCategory);
+
+        auditLogService.record(
+                "CATEGORY_CREATED",
+                "CATEGORY",
+                categorySaved.getId(),
+                categorySaved.getCompany().getId(),
+                currentUserService.getCurrentUserId(),
+                Map.of(
+                        "name", categorySaved.getName(),
+                        "active", categorySaved.getActive()
+                )
+        );
+
         return CategoryResponseDTO.fromEntity(categorySaved);
     }
 
     @Override
+    @Transactional
     public CategoryResponseDTO updateCategory(UUID id, UpdateCategoryDTO updateCategoryDTO) {
 
         CategoryEntity findCategory = this.findCategoryEntityById(id);
         currentUserService.assertCompanyAccess(findCategory.getCompany().getId());
+
+        UUID previousCompanyId = findCategory.getCompany().getId();
+        String previousName = findCategory.getName();
+        String previousDescription = findCategory.getDescription();
+        Boolean previousActive = findCategory.getActive();
 
         UUID finalCompanyId = updateCategoryDTO.companyId() != null ? updateCategoryDTO.companyId() : findCategory.getCompany().getId();
 
@@ -84,6 +112,25 @@ public class CategoryServiceImpl implements CategoryService {
         }
 
         CategoryEntity categoryUpdated = this.categoryRepository.save(findCategory);
+
+        auditLogService.record(
+                "CATEGORY_UPDATED",
+                "CATEGORY",
+                categoryUpdated.getId(),
+                categoryUpdated.getCompany().getId(),
+                currentUserService.getCurrentUserId(),
+                Map.of(
+                        "previousCompanyId", previousCompanyId,
+                        "companyId", categoryUpdated.getCompany().getId(),
+                        "previousName", previousName,
+                        "name", categoryUpdated.getName(),
+                        "previousDescription", previousDescription != null ? previousDescription : "",
+                        "description", categoryUpdated.getDescription() != null ? categoryUpdated.getDescription() : "",
+                        "previousActive", previousActive,
+                        "active", categoryUpdated.getActive()
+                )
+        );
+
         return CategoryResponseDTO.fromEntity(categoryUpdated);
     }
 
@@ -121,6 +168,47 @@ public class CategoryServiceImpl implements CategoryService {
     }
 
     @Override
+    public PageResponse<ProductResponseDTO> findProductsByCategory(
+            UUID categoryId,
+            int page,
+            int size,
+            boolean ascending,
+            String searchTerm,
+            Boolean active
+    ) {
+
+        CategoryEntity category = findCategoryEntityById(categoryId);
+        currentUserService.assertCompanyAccess(category.getCompany().getId());
+
+        Specification<ProductEntity> spec = Specification
+                .where(ProductSpecifications.belongsToCategory(categoryId))
+                .and(ProductSpecifications.belongsToCompany(category.getCompany().getId()))
+                .and(ProductSpecifications.hasSearchTerm(searchTerm))
+                .and(ProductSpecifications.hasActive(active));
+
+        Sort sort = Sort.by(
+                ascending ? Sort.Direction.ASC : Sort.Direction.DESC,
+                "name"
+        );
+
+        Page<ProductEntity> result = productRepository.findAll(
+                spec,
+                PageRequest.of(page, size, sort)
+        );
+
+        return new PageResponse<>(
+                result.getContent()
+                        .stream()
+                        .map(ProductResponseDTO::fromEntity)
+                        .toList(),
+                result.getNumber(),
+                result.getSize(),
+                result.getTotalElements(),
+                result.getTotalPages()
+        );
+    }
+
+    @Override
     public CategoryResponseDTO findCategoryById(UUID id) {
 
         CategoryEntity findCategory = this.findCategoryEntityById(id);
@@ -137,6 +225,7 @@ public class CategoryServiceImpl implements CategoryService {
     }
 
     @Override
+    @Transactional
     public void deleteCategory(UUID id) {
 
         CategoryEntity category = this.findCategoryEntityById(id);
@@ -146,7 +235,19 @@ public class CategoryServiceImpl implements CategoryService {
             throw new ApplicationException(ErrorMessage.CATEGORY_IN_USE, id);
         }
 
+        UUID companyId = category.getCompany().getId();
+        String name = category.getName();
+
         categoryRepository.deleteById(category.getId());
+
+        auditLogService.record(
+                "CATEGORY_DELETED",
+                "CATEGORY",
+                id,
+                companyId,
+                currentUserService.getCurrentUserId(),
+                Map.of("name", name)
+        );
     }
 
     private Specification<CategoryEntity> allowedCategoriesSpecification() {
