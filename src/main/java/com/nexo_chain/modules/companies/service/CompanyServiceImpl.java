@@ -8,24 +8,30 @@ import com.nexo_chain.modules.companies.repository.CompanyRepository;
 import com.nexo_chain.modules.companies.repository.specifications.CompanySpecifications;
 import com.nexo_chain.shared.exceptions.ApplicationException;
 import com.nexo_chain.shared.exceptions.ErrorMessage;
+import com.nexo_chain.modules.audit_logs.repository.AuditLogRepository;
 import com.nexo_chain.modules.audit_logs.service.AuditLogService;
+import com.nexo_chain.modules.users.dto.UserResponseDTO;
+import com.nexo_chain.modules.users.entity.UserEntity;
+import com.nexo_chain.shared.files.ImageFolder;
+import com.nexo_chain.shared.files.ImageStorageService;
 import com.nexo_chain.modules.categories.repository.CategoryRepository;
 import com.nexo_chain.modules.lots.repository.LotRepository;
 import com.nexo_chain.modules.products.repository.ProductRepository;
 import com.nexo_chain.modules.users.repository.UserRepository;
 import com.nexo_chain.shared.response.PageResponse;
 import com.nexo_chain.shared.security.CurrentUserService;
-import com.nexo_chain.shared.security.CurrentUserService;
 import lombok.AllArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.core.io.Resource;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
@@ -35,12 +41,14 @@ import java.util.UUID;
 public class CompanyServiceImpl implements CompanyService {
 
     private final CompanyRepository companyRepository;
+    private final AuditLogRepository auditLogRepository;
     private final UserRepository userRepository;
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
     private final LotRepository lotRepository;
     private final CurrentUserService currentUserService;
     private final AuditLogService auditLogService;
+    private final ImageStorageService imageStorageService;
 
     @Override
     @Transactional
@@ -245,8 +253,7 @@ public class CompanyServiceImpl implements CompanyService {
     public void deleteCompany(UUID id) {
         CompanyEntity company = this.findCompanyEntityById(id);
 
-        if (userRepository.existsByCompanyId(id)
-                || categoryRepository.existsByCompanyId(id)
+        if (categoryRepository.existsByCompanyId(id)
                 || productRepository.existsByCompanyId(id)
                 || lotRepository.existsByOriginCompanyId(id)) {
             throw new ApplicationException(ErrorMessage.COMPANY_HAS_DEPENDENCIES, id);
@@ -254,6 +261,8 @@ public class CompanyServiceImpl implements CompanyService {
 
         String name = company.getName();
         String taxIdentifier = company.getTaxIdentifier();
+
+        auditLogRepository.detachCompany(id);
 
         companyRepository.deleteById(company.getId());
 
@@ -268,6 +277,116 @@ public class CompanyServiceImpl implements CompanyService {
                         "taxIdentifier", taxIdentifier
                 )
         );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<UserResponseDTO> findUsersByCompany(UUID companyId, int page, int size) {
+
+        CompanyEntity company = findCompanyEntityById(companyId);
+        currentUserService.assertCompanyAccess(company.getId());
+
+        Specification<UserEntity> spec = (root, query, cb) ->
+                cb.equal(root.get("company").get("id"), companyId);
+
+        Page<UserEntity> result = userRepository.findAll(
+                spec,
+                PageRequest.of(page, size, Sort.by("fullName").ascending())
+        );
+
+        return new PageResponse<>(
+                result.getContent()
+                        .stream()
+                        .map(UserResponseDTO::fromEntity)
+                        .toList(),
+                result.getNumber(),
+                result.getSize(),
+                result.getTotalElements(),
+                result.getTotalPages()
+        );
+    }
+
+    @Override
+    @Transactional
+    public CompanyResponseDTO uploadCompanyImage(UUID id, MultipartFile file) {
+
+        CompanyEntity company = findCompanyEntityById(id);
+
+        UUID actorUserId = null;
+        boolean authenticated = false;
+        try {
+            actorUserId = currentUserService.getCurrentUserId();
+            authenticated = true;
+        } catch (RuntimeException ignored) {
+        }
+
+        if (authenticated) {
+            currentUserService.assertCompanyAccess(company.getId());
+        } else if (company.getStatus() != CompanyStatus.INACTIVE) {
+            throw new ApplicationException(ErrorMessage.UNAUTHORIZED, id);
+        }
+
+        String oldFileName = company.getImageFileName();
+        String newFileName = imageStorageService.storeImage(file, ImageFolder.COMPANIES);
+
+        company.setImageFileName(newFileName);
+        CompanyEntity saved = companyRepository.save(company);
+
+        if (oldFileName != null) {
+            imageStorageService.deleteImage(oldFileName, ImageFolder.COMPANIES);
+        }
+
+        auditLogService.record(
+                "COMPANY_IMAGE_UPLOADED",
+                "COMPANY",
+                saved.getId(),
+                saved.getId(),
+                actorUserId,
+                Map.of("imageFileName", newFileName)
+        );
+
+        return CompanyResponseDTO.fromEntity(saved);
+    }
+
+    @Override
+    @Transactional
+    public CompanyResponseDTO deleteCompanyImage(UUID id) {
+
+        CompanyEntity company = findCompanyEntityById(id);
+        currentUserService.assertCompanyAccess(company.getId());
+
+        if (company.getImageFileName() == null) {
+            throw new ApplicationException(ErrorMessage.IMAGE_NOT_FOUND, id);
+        }
+
+        String oldFileName = company.getImageFileName();
+        imageStorageService.deleteImage(oldFileName, ImageFolder.COMPANIES);
+        company.setImageFileName(null);
+
+        CompanyEntity saved = companyRepository.save(company);
+
+        auditLogService.record(
+                "COMPANY_IMAGE_DELETED",
+                "COMPANY",
+                saved.getId(),
+                saved.getId(),
+                currentUserService.getCurrentUserId(),
+                Map.of("imageFileName", oldFileName)
+        );
+
+        return CompanyResponseDTO.fromEntity(saved);
+    }
+
+    @Override
+    public Resource loadCompanyImage(UUID id) {
+
+        CompanyEntity company = findCompanyEntityById(id);
+
+        if (company.getImageFileName() == null) {
+            throw new ApplicationException(ErrorMessage.IMAGE_NOT_FOUND, id);
+        }
+
+        return imageStorageService.loadImage(company.getImageFileName(), ImageFolder.COMPANIES);
     }
 
     private void verifyNameUniqueness(String name, UUID currentId) {

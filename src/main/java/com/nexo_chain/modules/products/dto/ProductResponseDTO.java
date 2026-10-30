@@ -1,6 +1,8 @@
 package com.nexo_chain.modules.products.dto;
 
 import com.nexo_chain.modules.products.entity.ProductEntity;
+import com.nexo_chain.shared.files.ImageUrlResolver;
+import com.nexo_chain.shared.files.ImageFolder;
 import com.nexo_chain.modules.products.enums.UnitOfMeasure;
 
 import java.time.LocalDateTime;
@@ -29,9 +31,7 @@ public record ProductResponseDTO(
                 product.getSku(),
                 product.getName(),
                 product.getDescription(),
-                product.getImageFileName() != null && product.getId() != null
-                        ? "/products/" + product.getId() + "/image"
-                        : null,
+                ImageUrlResolver.resolve(ImageFolder.PRODUCTS, product.getId(), product.getImageFileName()),
                 product.getCategory() != null ? product.getCategory().getId() : null,
                 product.getCategory() != null ? product.getCategory().getName() : null,
                 product.getUnitOfMeasure(),

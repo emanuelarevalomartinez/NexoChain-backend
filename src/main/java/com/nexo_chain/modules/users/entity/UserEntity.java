@@ -61,6 +61,9 @@ public class UserEntity {
     @Column(name = "active", nullable = false)
     private Boolean active = false;
 
+    @Column(name = "image_url", length = 500)
+    private String imageFileName;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

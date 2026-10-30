@@ -10,7 +10,11 @@ import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.core.io.Resource;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.UUID;
 
@@ -87,6 +91,45 @@ public class CategoryController {
                 HttpStatus.OK,
                 null,
                 products
+        );
+    }
+
+    @GetMapping("{id}/image")
+    public ResponseEntity<Resource> findCategoryImage(@PathVariable UUID id) {
+
+        Resource image = categoryService.loadCategoryImage(id);
+        MediaType mediaType = MediaTypeFactory.getMediaType(image)
+                .orElse(MediaType.APPLICATION_OCTET_STREAM);
+
+        return ResponseEntity.ok()
+                .contentType(mediaType)
+                .body(image);
+    }
+
+    @PostMapping(value = "{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<CategoryResponseDTO>> uploadCategoryImage(
+            @PathVariable UUID id,
+            @RequestPart("file") MultipartFile file
+    ) {
+
+        CategoryResponseDTO category = categoryService.uploadCategoryImage(id, file);
+
+        return ResponseHandler.generateResponse(
+                HttpStatus.OK,
+                "Category image uploaded successfully",
+                category
+        );
+    }
+
+    @DeleteMapping("{id}/image")
+    public ResponseEntity<ApiResponse<CategoryResponseDTO>> deleteCategoryImage(@PathVariable UUID id) {
+
+        CategoryResponseDTO category = categoryService.deleteCategoryImage(id);
+
+        return ResponseHandler.generateResponse(
+                HttpStatus.OK,
+                "Category image deleted successfully",
+                category
         );
     }
 

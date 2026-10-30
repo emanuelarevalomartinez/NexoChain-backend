@@ -14,8 +14,13 @@ import com.nexo_chain.modules.products.repository.specifications.ProductSpecific
 import com.nexo_chain.shared.exceptions.ApplicationException;
 import com.nexo_chain.shared.exceptions.ErrorMessage;
 import com.nexo_chain.modules.audit_logs.service.AuditLogService;
+import com.nexo_chain.shared.files.ImageFolder;
+import com.nexo_chain.shared.files.ImageStorageService;
 import com.nexo_chain.shared.response.PageResponse;
 import com.nexo_chain.shared.security.CurrentUserService;
+
+import org.springframework.core.io.Resource;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Map;
 import lombok.AllArgsConstructor;
@@ -38,6 +43,7 @@ public class CategoryServiceImpl implements CategoryService {
     private final ProductRepository productRepository;
     private final CurrentUserService currentUserService;
     private final AuditLogService auditLogService;
+    private final ImageStorageService imageStorageService;
 
     @Override
     @Transactional
@@ -248,6 +254,76 @@ public class CategoryServiceImpl implements CategoryService {
                 currentUserService.getCurrentUserId(),
                 Map.of("name", name)
         );
+    }
+
+    @Override
+    @Transactional
+    public CategoryResponseDTO uploadCategoryImage(UUID id, MultipartFile file) {
+
+        CategoryEntity category = findCategoryEntityById(id);
+        currentUserService.assertCompanyAccess(category.getCompany().getId());
+
+        String oldFileName = category.getImageFileName();
+        String newFileName = imageStorageService.storeImage(file, ImageFolder.CATEGORIES);
+
+        category.setImageFileName(newFileName);
+        CategoryEntity saved = categoryRepository.save(category);
+
+        if (oldFileName != null) {
+            imageStorageService.deleteImage(oldFileName, ImageFolder.CATEGORIES);
+        }
+
+        auditLogService.record(
+                "CATEGORY_IMAGE_UPLOADED",
+                "CATEGORY",
+                saved.getId(),
+                saved.getCompany().getId(),
+                currentUserService.getCurrentUserId(),
+                Map.of("imageFileName", newFileName)
+        );
+
+        return CategoryResponseDTO.fromEntity(saved);
+    }
+
+    @Override
+    @Transactional
+    public CategoryResponseDTO deleteCategoryImage(UUID id) {
+
+        CategoryEntity category = findCategoryEntityById(id);
+        currentUserService.assertCompanyAccess(category.getCompany().getId());
+
+        if (category.getImageFileName() == null) {
+            throw new ApplicationException(ErrorMessage.IMAGE_NOT_FOUND, id);
+        }
+
+        String oldFileName = category.getImageFileName();
+        imageStorageService.deleteImage(oldFileName, ImageFolder.CATEGORIES);
+        category.setImageFileName(null);
+
+        CategoryEntity saved = categoryRepository.save(category);
+
+        auditLogService.record(
+                "CATEGORY_IMAGE_DELETED",
+                "CATEGORY",
+                saved.getId(),
+                saved.getCompany().getId(),
+                currentUserService.getCurrentUserId(),
+                Map.of("imageFileName", oldFileName)
+        );
+
+        return CategoryResponseDTO.fromEntity(saved);
+    }
+
+    @Override
+    public Resource loadCategoryImage(UUID id) {
+
+        CategoryEntity category = findCategoryEntityById(id);
+
+        if (category.getImageFileName() == null) {
+            throw new ApplicationException(ErrorMessage.IMAGE_NOT_FOUND, id);
+        }
+
+        return imageStorageService.loadImage(category.getImageFileName(), ImageFolder.CATEGORIES);
     }
 
     private Specification<CategoryEntity> allowedCategoriesSpecification() {

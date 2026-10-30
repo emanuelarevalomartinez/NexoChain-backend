@@ -1,8 +1,13 @@
 package com.nexo_chain.modules.lots.dto;
 
 import com.nexo_chain.modules.lots.entity.LotEntity;
+import com.nexo_chain.shared.files.ImageUrlResolver;
+import com.nexo_chain.shared.files.ImageFolder;
 import com.nexo_chain.modules.lots.enums.LotQuality;
 import com.nexo_chain.modules.lots.enums.LotStatus;
+
+import com.nexo_chain.shared.files.ImageFolder;
+import com.nexo_chain.shared.files.ImageUrlResolver;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -41,9 +46,7 @@ public record LotResponseDTO(
                 lot.getQrToken(),
                 lot.getStatus(),
                 lot.getQuality(),
-                lot.getImageFileName() != null && lot.getId() != null
-                        ? "/lots/" + lot.getId() + "/image"
-                        : null,
+                ImageUrlResolver.resolve(ImageFolder.LOTS, lot.getId(), lot.getImageFileName()),
                 lot.getInitialQuantity(),
                 lot.getManufactureDate(),
                 lot.getExpirationDate(),

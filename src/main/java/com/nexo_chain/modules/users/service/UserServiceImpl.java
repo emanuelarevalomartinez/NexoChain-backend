@@ -13,11 +13,17 @@ import com.nexo_chain.modules.users.enums.UserRole;
 import com.nexo_chain.shared.exceptions.ApplicationException;
 import com.nexo_chain.shared.exceptions.ErrorMessage;
 import com.nexo_chain.modules.auth.dto.RegisterUserDTO;
+import com.nexo_chain.modules.audit_logs.repository.AuditLogRepository;
 import com.nexo_chain.modules.audit_logs.service.AuditLogService;
 import com.nexo_chain.modules.users.repository.UserRepository;
 import com.nexo_chain.modules.users.repository.specifications.UserSpecifications;
+import com.nexo_chain.shared.files.ImageFolder;
+import com.nexo_chain.shared.files.ImageStorageService;
 import com.nexo_chain.shared.response.PageResponse;
 import com.nexo_chain.shared.security.CurrentUserService;
+
+import org.springframework.core.io.Resource;
+import org.springframework.web.multipart.MultipartFile;
 import lombok.AllArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -44,6 +50,8 @@ public class UserServiceImpl implements UserService {
     private final CompanyRepository companyRepository;
     private final CurrentUserService currentUserService;
     private final AuditLogService auditLogService;
+    private final AuditLogRepository auditLogRepository;
+    private final ImageStorageService imageStorageService;
 
     @Override
     @Transactional
@@ -364,6 +372,8 @@ public class UserServiceImpl implements UserService {
         UUID actorUserId = currentUserService.getCurrentUserIdOrNull();
         UUID actorCompanyId = currentUserService.getCurrentCompanyIdOrNull();
 
+        auditLogRepository.detachUser(id);
+
         try {
             userRepository.deleteById(user.getId());
             userRepository.flush();
@@ -384,6 +394,89 @@ public class UserServiceImpl implements UserService {
                         "actorCompanyId", String.valueOf(actorCompanyId)
                 )
         );
+    }
+
+    @Override
+    @Transactional
+    public UserResponseDTO uploadUserImage(UUID id, MultipartFile file) {
+
+        UserEntity user = findUserEntityById(id);
+
+        UUID actorUserId = null;
+        boolean authenticated = false;
+        try {
+            actorUserId = currentUserService.getCurrentUserId();
+            authenticated = true;
+        } catch (RuntimeException ignored) {
+        }
+
+        if (authenticated) {
+            assertUserAccess(user);
+        } else if (Boolean.TRUE.equals(user.getActive())) {
+            throw new ApplicationException(ErrorMessage.UNAUTHORIZED, id);
+        }
+
+        String oldFileName = user.getImageFileName();
+        String newFileName = imageStorageService.storeImage(file, ImageFolder.USERS);
+
+        user.setImageFileName(newFileName);
+        UserEntity saved = userRepository.save(user);
+
+        if (oldFileName != null) {
+            imageStorageService.deleteImage(oldFileName, ImageFolder.USERS);
+        }
+
+        auditLogService.record(
+                "USER_IMAGE_UPLOADED",
+                "USER",
+                saved.getId(),
+                saved.getCompany() != null ? saved.getCompany().getId() : null,
+                actorUserId,
+                Map.of("imageFileName", newFileName)
+        );
+
+        return UserResponseDTO.fromEntity(saved);
+    }
+
+    @Override
+    @Transactional
+    public UserResponseDTO deleteUserImage(UUID id) {
+
+        UserEntity user = findUserEntityById(id);
+        assertUserAccess(user);
+
+        if (user.getImageFileName() == null) {
+            throw new ApplicationException(ErrorMessage.IMAGE_NOT_FOUND, id);
+        }
+
+        String oldFileName = user.getImageFileName();
+        imageStorageService.deleteImage(oldFileName, ImageFolder.USERS);
+        user.setImageFileName(null);
+
+        UserEntity saved = userRepository.save(user);
+
+        auditLogService.record(
+                "USER_IMAGE_DELETED",
+                "USER",
+                saved.getId(),
+                saved.getCompany() != null ? saved.getCompany().getId() : null,
+                currentUserService.getCurrentUserId(),
+                Map.of("imageFileName", oldFileName)
+        );
+
+        return UserResponseDTO.fromEntity(saved);
+    }
+
+    @Override
+    public Resource loadUserImage(UUID id) {
+
+        UserEntity user = findUserEntityById(id);
+
+        if (user.getImageFileName() == null) {
+            throw new ApplicationException(ErrorMessage.IMAGE_NOT_FOUND, id);
+        }
+
+        return imageStorageService.loadImage(user.getImageFileName(), ImageFolder.USERS);
     }
 
     @Override

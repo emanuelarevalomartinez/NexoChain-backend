@@ -35,3 +35,6 @@ build/
 ### Docker ###
 docker/docker-compose.proxy.yml
 nexo-chain-db/
+# Uploaded resources
+files/images/**/*
+!files/images/**/.gitkeep

@@ -7,6 +7,8 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 import org.hibernate.annotations.UuidGenerator;
 import org.hibernate.type.SqlTypes;
 
@@ -43,6 +45,7 @@ public class AuditLogEntity {
             name = "company_id",
             foreignKey = @ForeignKey(name = "fk_audit_logs_company")
     )
+    @OnDelete(action = OnDeleteAction.SET_NULL)
     private CompanyEntity company;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -50,6 +53,7 @@ public class AuditLogEntity {
             name = "user_id",
             foreignKey = @ForeignKey(name = "fk_audit_logs_user")
     )
+    @OnDelete(action = OnDeleteAction.SET_NULL)
     private UserEntity user;
 
     @Column(name = "action", nullable = false, length = 100)

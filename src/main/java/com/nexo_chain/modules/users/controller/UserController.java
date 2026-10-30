@@ -10,7 +10,11 @@ import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.core.io.Resource;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.UUID;
 
@@ -88,6 +92,45 @@ public class UserController {
                 HttpStatus.OK,
                 null,
                 users
+        );
+    }
+
+    @GetMapping("{id}/image")
+    public ResponseEntity<Resource> findUserImage(@PathVariable UUID id) {
+
+        Resource image = userService.loadUserImage(id);
+        MediaType mediaType = MediaTypeFactory.getMediaType(image)
+                .orElse(MediaType.APPLICATION_OCTET_STREAM);
+
+        return ResponseEntity.ok()
+                .contentType(mediaType)
+                .body(image);
+    }
+
+    @PostMapping(value = "{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<UserResponseDTO>> uploadUserImage(
+            @PathVariable UUID id,
+            @RequestPart("file") MultipartFile file
+    ) {
+
+        UserResponseDTO user = userService.uploadUserImage(id, file);
+
+        return ResponseHandler.generateResponse(
+                HttpStatus.OK,
+                "User image uploaded successfully",
+                user
+        );
+    }
+
+    @DeleteMapping("{id}/image")
+    public ResponseEntity<ApiResponse<UserResponseDTO>> deleteUserImage(@PathVariable UUID id) {
+
+        UserResponseDTO user = userService.deleteUserImage(id);
+
+        return ResponseHandler.generateResponse(
+                HttpStatus.OK,
+                "User image deleted successfully",
+                user
         );
     }
 

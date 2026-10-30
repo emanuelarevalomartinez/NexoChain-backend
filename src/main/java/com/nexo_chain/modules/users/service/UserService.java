@@ -7,6 +7,9 @@ import com.nexo_chain.modules.users.dto.*;
 import com.nexo_chain.modules.users.entity.UserEntity;
 import com.nexo_chain.shared.response.PageResponse;
 
+import org.springframework.core.io.Resource;
+import org.springframework.web.multipart.MultipartFile;
+
 import java.util.UUID;
 
 public interface UserService {
@@ -23,5 +26,9 @@ public interface UserService {
     void deleteUser(UUID id);
     UserEntity findUserEntityById(UUID id);
     UserEntity findUserEntityByEmail(String email);
+
+    UserResponseDTO uploadUserImage(UUID id, MultipartFile file);
+    UserResponseDTO deleteUserImage(UUID id);
+    Resource loadUserImage(UUID id);
 
 }

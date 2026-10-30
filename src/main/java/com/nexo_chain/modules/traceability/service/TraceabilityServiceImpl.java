@@ -46,6 +46,8 @@ import com.nexo_chain.modules.transformation_outputs.repository.TransformationOu
 import com.nexo_chain.modules.transformations.enums.TransformationStatus;
 import com.nexo_chain.shared.exceptions.ApplicationException;
 import com.nexo_chain.shared.exceptions.ErrorMessage;
+import com.nexo_chain.shared.files.ImageFolder;
+import com.nexo_chain.shared.files.ImageUrlResolver;
 import com.nexo_chain.shared.security.CurrentUserService;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -289,9 +291,7 @@ public class TraceabilityServiceImpl implements TraceabilityService {
                 incidentEvents
         );
 
-        String imageUrl = lot.getImageFileName() != null
-                ? "/lots/" + lot.getId() + "/image"
-                : null;
+        String imageUrl = ImageUrlResolver.resolve(ImageFolder.LOTS, lot.getId(), lot.getImageFileName());
 
         return new TraceabilityResponse(
                 lot.getId(),

@@ -39,7 +39,10 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/api-docs/**"
                         ).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/products/{id}/image", "/lots/{id}/image")
+                        .requestMatchers(HttpMethod.GET, "/products/{id}/image", "/lots/{id}/image",
+                                "/categories/{id}/image", "/users/{id}/image", "/companies/{id}/image")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/users/{id}/image", "/companies/{id}/image")
                         .permitAll()
                         .requestMatchers("/auth/me")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "MANAGER", "OPERATOR")
@@ -51,6 +54,8 @@ public class SecurityConfig {
                         .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/companies/search")
                         .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/companies/{id}/users")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers("/companies/**").hasRole("SUPER_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/products/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "MANAGER", "OPERATOR")

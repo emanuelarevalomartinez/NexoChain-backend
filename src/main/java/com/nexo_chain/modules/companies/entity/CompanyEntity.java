@@ -55,6 +55,9 @@ public class CompanyEntity {
     @Column(name = "status", nullable = false, length = 20)
     private CompanyStatus status;
 
+    @Column(name = "image_url", length = 500)
+    private String imageFileName;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
