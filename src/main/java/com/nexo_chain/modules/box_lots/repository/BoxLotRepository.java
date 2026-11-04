@@ -13,6 +13,8 @@ public interface BoxLotRepository extends JpaRepository<BoxLotEntity, BoxLotId> 
     boolean existsByBoxId(UUID boxId);
     boolean existsByLotId(UUID lotId);
 
+    long countByBoxId(UUID boxId);
+
     void deleteAllByBoxId(UUID boxId);
     void deleteAllByLotId(UUID lotId);
     List<BoxLotEntity> findAllByBoxId(UUID boxId);

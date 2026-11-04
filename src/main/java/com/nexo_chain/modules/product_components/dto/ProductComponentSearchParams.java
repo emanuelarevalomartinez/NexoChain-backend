@@ -7,6 +7,7 @@ public record ProductComponentSearchParams(
         int size,
         boolean ascending,
         String searchTerm,
-        UUID productId
+        UUID productId,
+        Boolean active
 ) {
 }

@@ -100,12 +100,13 @@ public class ProductComponentController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "true") boolean ascending,
-            @RequestParam(required = true) String searchTerm,
-            @RequestParam(required = false) UUID productId
+            @RequestParam(required = false) String searchTerm,
+            @RequestParam(required = false) UUID productId,
+            @RequestParam(required = false) Boolean active
     ) {
 
         ProductComponentSearchParams params =
-                new ProductComponentSearchParams(page, size, ascending, searchTerm, productId);
+                new ProductComponentSearchParams(page, size, ascending, searchTerm, productId, active);
 
         PageResponse<ProductComponentResponseDTO> components =
                 productComponentService.searchProductComponents(params);

@@ -26,6 +26,7 @@ public enum ErrorMessage {
     JWT_EMPTY(401, "JWT_EMPTY", "No token provided"),
     JWT_INVALID_TYPE(401, "JWT_INVALID_TYPE", "Invalid token type"),
     UNAUTHORIZED(401, "UNAUTHORIZED", "Unauthorized access"),
+    TOO_MANY_LOGIN_ATTEMPTS(429, "TOO_MANY_LOGIN_ATTEMPTS", "Too many login attempts, try again later"),
     REFRESH_TOKEN_REVOKED(401, "REFRESH_TOKEN_REVOKED", "Invalid session, please log in again"),
 
     // ==================== 403 FORBIDDEN ====================

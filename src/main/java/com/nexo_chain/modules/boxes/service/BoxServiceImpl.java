@@ -1,8 +1,12 @@
 package com.nexo_chain.modules.boxes.service;
 
+import com.nexo_chain.modules.box_lots.entity.BoxLotEntity;
+import com.nexo_chain.modules.box_lots.entity.BoxLotId;
 import com.nexo_chain.modules.box_lots.repository.BoxLotRepository;
 import com.nexo_chain.modules.boxes.dto.*;
 import com.nexo_chain.modules.boxes.entity.BoxEntity;
+import com.nexo_chain.modules.lots.entity.LotEntity;
+import com.nexo_chain.modules.lots.repository.LotRepository;
 import com.nexo_chain.modules.boxes.enums.BoxStatus;
 import com.nexo_chain.modules.boxes.repository.BoxRepository;
 import com.nexo_chain.modules.boxes.repository.specifications.BoxSpecifications;
@@ -36,6 +40,7 @@ public class BoxServiceImpl implements BoxService {
     private final CompanyRepository companyRepository;
     private final BoxLotRepository boxLotRepository;
     private final PalletBoxRepository palletBoxRepository;
+    private final LotRepository lotRepository;
     private final CurrentUserService currentUserService;
     private final AuditLogService auditLogService;
 
@@ -56,6 +61,33 @@ public class BoxServiceImpl implements BoxService {
 
         BoxEntity saved = boxRepository.save(box);
 
+        if (createBoxDTO.lots() != null) {
+            for (var item : createBoxDTO.lots()) {
+                LotEntity lot = lotRepository.findById(item.lotId())
+                        .orElseThrow(() -> new ApplicationException(ErrorMessage.LOT_NOT_FOUND_ID, item.lotId()));
+
+                currentUserService.assertCompanyAccess(lot.getOriginCompany().getId());
+
+                if (!lot.getOriginCompany().getId().equals(company.getId())) {
+                    throw new ApplicationException(ErrorMessage.BOX_LOT_DIFFERENT_COMPANY, lot.getId());
+                }
+
+                BoxLotId id = new BoxLotId(saved.getId(), lot.getId());
+
+                if (boxLotRepository.existsById(id)) {
+                    throw new ApplicationException(ErrorMessage.BOX_LOT_CONFLICT, lot.getId());
+                }
+
+                BoxLotEntity boxLot = new BoxLotEntity();
+                boxLot.setId(id);
+                boxLot.setBox(saved);
+                boxLot.setLot(lot);
+                boxLot.setQuantity(item.quantity());
+
+                boxLotRepository.save(boxLot);
+            }
+        }
+
         auditLogService.record(
                 "BOX_CREATED",
                 "BOX",
@@ -64,11 +96,12 @@ public class BoxServiceImpl implements BoxService {
                 currentUserService.getCurrentUserId(),
                 Map.of(
                         "boxCode", saved.getBoxCode(),
-                        "status", saved.getStatus().name()
+                        "status", saved.getStatus().name(),
+                        "lots", createBoxDTO.lots() != null ? createBoxDTO.lots().size() : 0
                 )
         );
 
-        return BoxResponseDTO.fromEntity(saved);
+        return BoxResponseDTO.fromEntity(saved, countLots(saved.getId()));
     }
 
     @Override
@@ -106,7 +139,7 @@ public class BoxServiceImpl implements BoxService {
                 )
         );
 
-        return BoxResponseDTO.fromEntity(saved);
+        return BoxResponseDTO.fromEntity(saved, countLots(saved.getId()));
     }
 
     @Override
@@ -148,7 +181,7 @@ public class BoxServiceImpl implements BoxService {
         BoxEntity box = findBoxEntityById(id);
         assertBoxAccess(box);
 
-        return BoxResponseDTO.fromEntity(box);
+        return BoxResponseDTO.fromEntity(box, countLots(box.getId()));
     }
 
     @Override
@@ -201,13 +234,17 @@ public class BoxServiceImpl implements BoxService {
         return new PageResponse<>(
                 result.getContent()
                         .stream()
-                        .map(BoxResponseDTO::fromEntity)
+                        .map(box -> BoxResponseDTO.fromEntity(box, boxLotRepository.countByBoxId(box.getId())))
                         .toList(),
                 result.getNumber(),
                 result.getSize(),
                 result.getTotalElements(),
                 result.getTotalPages()
         );
+    }
+
+    private long countLots(UUID boxId) {
+        return boxLotRepository.countByBoxId(boxId);
     }
 
     private void assertBoxAccess(BoxEntity box) {

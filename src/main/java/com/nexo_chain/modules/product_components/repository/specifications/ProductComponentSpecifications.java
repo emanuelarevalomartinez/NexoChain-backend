@@ -38,6 +38,15 @@ public class ProductComponentSpecifications {
         };
     }
 
+    public static Specification<ProductComponentEntity> hasProductActive(Boolean active) {
+        return (root, query, criteriaBuilder) -> {
+            if (active == null) {
+                return criteriaBuilder.conjunction();
+            }
+            return criteriaBuilder.equal(root.get("product").get("active"), active);
+        };
+    }
+
     public static Specification<ProductComponentEntity> belongsToProduct(UUID productId) {
         return (root, query, criteriaBuilder) -> {
             if (productId == null) {

@@ -8,6 +8,9 @@ import com.nexo_chain.modules.pallets.entity.PalletEntity;
 import com.nexo_chain.modules.pallets.enums.PalletStatus;
 import com.nexo_chain.modules.pallet_boxes.repository.PalletBoxRepository;
 import com.nexo_chain.modules.audit_logs.service.AuditLogService;
+import com.nexo_chain.modules.boxes.entity.BoxEntity;
+import com.nexo_chain.modules.boxes.repository.BoxRepository;
+import com.nexo_chain.modules.pallet_boxes.entity.PalletBoxEntity;
 import com.nexo_chain.modules.pallets.repository.PalletRepository;
 import com.nexo_chain.modules.pallets.repository.specifications.PalletSpecifications;
 import com.nexo_chain.shared.exceptions.ApplicationException;
@@ -33,6 +36,7 @@ public class PalletServiceImpl implements PalletService {
 
     private final PalletRepository palletRepository;
     private final CompanyRepository companyRepository;
+    private final BoxRepository boxRepository;
     private final PalletBoxRepository palletBoxRepository;
     private final CurrentUserService currentUserService;
     private final AuditLogService auditLogService;
@@ -54,6 +58,29 @@ public class PalletServiceImpl implements PalletService {
 
         PalletEntity saved = palletRepository.save(pallet);
 
+        if (createPalletDTO.boxIds() != null) {
+            for (UUID boxId : createPalletDTO.boxIds()) {
+                BoxEntity box = boxRepository.findById(boxId)
+                        .orElseThrow(() -> new ApplicationException(ErrorMessage.BOX_NOT_FOUND_ID, boxId));
+
+                currentUserService.assertCompanyAccess(box.getCompany().getId());
+
+                if (!box.getCompany().getId().equals(company.getId())) {
+                    throw new ApplicationException(ErrorMessage.BOX_PALLET_DIFFERENT_COMPANY, box.getId());
+                }
+
+                if (palletBoxRepository.existsByBoxId(box.getId())) {
+                    throw new ApplicationException(ErrorMessage.BOX_ALREADY_IN_PALLET, box.getId());
+                }
+
+                PalletBoxEntity palletBox = new PalletBoxEntity();
+                palletBox.setBox(box);
+                palletBox.setPallet(saved);
+
+                palletBoxRepository.save(palletBox);
+            }
+        }
+
         auditLogService.record(
                 "PALLET_CREATED",
                 "PALLET",
@@ -62,11 +89,12 @@ public class PalletServiceImpl implements PalletService {
                 currentUserService.getCurrentUserId(),
                 Map.of(
                         "palletCode", saved.getPalletCode(),
-                        "status", saved.getStatus().name()
+                        "status", saved.getStatus().name(),
+                        "boxes", createPalletDTO.boxIds() != null ? createPalletDTO.boxIds().size() : 0
                 )
         );
 
-        return PalletResponseDTO.fromEntity(saved);
+        return PalletResponseDTO.fromEntity(saved, countBoxes(saved.getId()));
     }
 
     @Override
@@ -105,7 +133,7 @@ public class PalletServiceImpl implements PalletService {
                 )
         );
 
-        return PalletResponseDTO.fromEntity(saved);
+        return PalletResponseDTO.fromEntity(saved, countBoxes(saved.getId()));
     }
 
     @Override
@@ -147,7 +175,7 @@ public class PalletServiceImpl implements PalletService {
         PalletEntity pallet = findPalletEntityById(id);
         assertPalletAccess(pallet);
 
-        return PalletResponseDTO.fromEntity(pallet);
+        return PalletResponseDTO.fromEntity(pallet, countBoxes(pallet.getId()));
     }
 
     @Override
@@ -198,13 +226,17 @@ public class PalletServiceImpl implements PalletService {
         return new PageResponse<>(
                 result.getContent()
                         .stream()
-                        .map(PalletResponseDTO::fromEntity)
+                        .map(pallet -> PalletResponseDTO.fromEntity(pallet, palletBoxRepository.countByPalletId(pallet.getId())))
                         .toList(),
                 result.getNumber(),
                 result.getSize(),
                 result.getTotalElements(),
                 result.getTotalPages()
         );
+    }
+
+    private long countBoxes(UUID palletId) {
+        return palletBoxRepository.countByPalletId(palletId);
     }
 
     private void assertPalletAccess(PalletEntity pallet) {
