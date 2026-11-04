@@ -282,7 +282,8 @@ public class ProductComponentServiceImpl implements ProductComponentService {
 
         Specification<ProductComponentEntity> spec = Specification
                 .where(ProductComponentSpecifications.hasSearchTerm(params.searchTerm()))
-                .and(ProductComponentSpecifications.belongsToProduct(params.productId()));
+                .and(ProductComponentSpecifications.belongsToProduct(params.productId()))
+                .and(ProductComponentSpecifications.hasProductActive(params.active()));
 
         UUID companyFilter = currentUserService.companyFilterForCurrentUser();
 

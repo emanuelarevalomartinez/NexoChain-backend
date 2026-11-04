@@ -21,6 +21,7 @@ import com.nexo_chain.shared.files.ImageFolder;
 import com.nexo_chain.shared.files.ImageStorageService;
 import com.nexo_chain.shared.response.PageResponse;
 import com.nexo_chain.shared.security.CurrentUserService;
+import com.nexo_chain.shared.security.LoginAttemptService;
 
 import org.springframework.core.io.Resource;
 import org.springframework.web.multipart.MultipartFile;
@@ -34,6 +35,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -52,6 +57,7 @@ public class UserServiceImpl implements UserService {
     private final AuditLogService auditLogService;
     private final AuditLogRepository auditLogRepository;
     private final ImageStorageService imageStorageService;
+    private final LoginAttemptService loginAttemptService;
 
     @Override
     @Transactional
@@ -97,9 +103,14 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public LoginResponseDTO loginUser(LoginUserDTO loginUserDTO) {
 
+        String clientIp = resolveClientIp();
+
+        loginAttemptService.checkAllowed(loginUserDTO.email(), clientIp);
+
         UserEntity user = this.userRepository.findByEmail(loginUserDTO.email()).orElse(null);
 
         if (user == null) {
+            loginAttemptService.recordFailure(loginUserDTO.email(), clientIp);
             auditLogService.recordFailure(
                     "AUTH_LOGIN_FAILED",
                     "AUTH",
@@ -117,6 +128,7 @@ public class UserServiceImpl implements UserService {
         );
 
         if (!passwordMatch) {
+            loginAttemptService.recordFailure(loginUserDTO.email(), clientIp);
             auditLogService.recordFailure(
                     "AUTH_LOGIN_FAILED",
                     "AUTH",
@@ -129,6 +141,7 @@ public class UserServiceImpl implements UserService {
         }
 
         if (!user.getActive()) {
+            loginAttemptService.recordFailure(loginUserDTO.email(), clientIp);
             auditLogService.recordFailure(
                     "AUTH_LOGIN_FAILED",
                     "AUTH",
@@ -144,6 +157,8 @@ public class UserServiceImpl implements UserService {
         String refreshToken = refreshTokenService.createAndSaveRefreshToken(user);
 
         UserEntity userSaved = this.userRepository.save(user);
+
+        loginAttemptService.recordSuccess(loginUserDTO.email(), clientIp);
 
         auditLogService.record(
                 "AUTH_LOGIN_SUCCESS",
@@ -564,6 +579,23 @@ public class UserServiceImpl implements UserService {
         }
 
         return findActiveCompanyOrThrow(companyId);
+    }
+
+    private String resolveClientIp() {
+        try {
+            ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+            if (attributes == null) {
+                return "unknown";
+            }
+            HttpServletRequest request = attributes.getRequest();
+            String forwarded = request.getHeader("X-Forwarded-For");
+            if (forwarded != null && !forwarded.isBlank()) {
+                return forwarded.split(",")[0].trim();
+            }
+            return request.getRemoteAddr();
+        } catch (Exception ex) {
+            return "unknown";
+        }
     }
 
     private CompanyEntity findActiveCompanyOrThrow(UUID companyId) {

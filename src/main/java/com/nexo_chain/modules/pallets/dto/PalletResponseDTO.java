@@ -12,11 +12,16 @@ public record PalletResponseDTO(
         String palletCode,
         PalletStatus status,
         UUID qrToken,
+        long boxCount,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
 
     public static PalletResponseDTO fromEntity(PalletEntity pallet) {
+        return fromEntity(pallet, 0);
+    }
+
+    public static PalletResponseDTO fromEntity(PalletEntity pallet, long boxCount) {
 
         return new PalletResponseDTO(
                 pallet.getId(),
@@ -24,6 +29,7 @@ public record PalletResponseDTO(
                 pallet.getPalletCode(),
                 pallet.getStatus(),
                 pallet.getQrToken(),
+                boxCount,
                 pallet.getCreatedAt(),
                 pallet.getUpdatedAt()
         );

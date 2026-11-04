@@ -1,11 +1,9 @@
 package com.nexo_chain.modules.lots.dto;
 
 import com.nexo_chain.modules.lots.entity.LotEntity;
-import com.nexo_chain.shared.files.ImageUrlResolver;
-import com.nexo_chain.shared.files.ImageFolder;
 import com.nexo_chain.modules.lots.enums.LotQuality;
 import com.nexo_chain.modules.lots.enums.LotStatus;
-
+import com.nexo_chain.modules.products.enums.UnitOfMeasure;
 import com.nexo_chain.shared.files.ImageFolder;
 import com.nexo_chain.shared.files.ImageUrlResolver;
 
@@ -18,8 +16,12 @@ public record LotResponseDTO(
         UUID id,
         UUID productId,
         String productName,
+        String productSku,
+        UnitOfMeasure unitOfMeasure,
         UUID originCompanyId,
+        String originCompanyName,
         UUID previousCompanyId,
+        String previousCompanyName,
         String lotCode,
         UUID qrToken,
         LotStatus status,
@@ -40,8 +42,12 @@ public record LotResponseDTO(
                 lot.getId(),
                 lot.getProduct() != null ? lot.getProduct().getId() : null,
                 lot.getProduct() != null ? lot.getProduct().getName() : null,
+                lot.getProduct() != null ? lot.getProduct().getSku() : null,
+                lot.getProduct() != null ? lot.getProduct().getUnitOfMeasure() : null,
                 lot.getOriginCompany() != null ? lot.getOriginCompany().getId() : null,
+                lot.getOriginCompany() != null ? lot.getOriginCompany().getName() : null,
                 lot.getPreviousCompany() != null ? lot.getPreviousCompany().getId() : null,
+                lot.getPreviousCompany() != null ? lot.getPreviousCompany().getName() : null,
                 lot.getLotCode(),
                 lot.getQrToken(),
                 lot.getStatus(),

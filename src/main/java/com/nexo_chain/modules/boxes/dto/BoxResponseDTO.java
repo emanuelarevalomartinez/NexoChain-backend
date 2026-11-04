@@ -12,11 +12,16 @@ public record BoxResponseDTO(
         String boxCode,
         BoxStatus status,
         UUID qrToken,
+        long lotCount,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
 
     public static BoxResponseDTO fromEntity(BoxEntity box) {
+        return fromEntity(box, 0);
+    }
+
+    public static BoxResponseDTO fromEntity(BoxEntity box, long lotCount) {
 
         return new BoxResponseDTO(
                 box.getId(),
@@ -24,6 +29,7 @@ public record BoxResponseDTO(
                 box.getBoxCode(),
                 box.getStatus(),
                 box.getQrToken(),
+                lotCount,
                 box.getCreatedAt(),
                 box.getUpdatedAt()
         );
