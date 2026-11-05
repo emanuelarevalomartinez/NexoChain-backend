@@ -119,6 +119,31 @@ public class PalletServiceImpl implements PalletService {
 
         PalletEntity saved = palletRepository.save(pallet);
 
+        if (updatePalletDTO.boxIds() != null) {
+            palletBoxRepository.deleteAllByPalletId(saved.getId());
+
+            for (UUID boxId : updatePalletDTO.boxIds()) {
+                BoxEntity box = boxRepository.findById(boxId)
+                        .orElseThrow(() -> new ApplicationException(ErrorMessage.BOX_NOT_FOUND_ID, boxId));
+
+                currentUserService.assertCompanyAccess(box.getCompany().getId());
+
+                if (!box.getCompany().getId().equals(saved.getCompany().getId())) {
+                    throw new ApplicationException(ErrorMessage.BOX_PALLET_DIFFERENT_COMPANY, box.getId());
+                }
+
+                if (palletBoxRepository.existsByBoxId(box.getId())) {
+                    throw new ApplicationException(ErrorMessage.BOX_ALREADY_IN_PALLET, box.getId());
+                }
+
+                PalletBoxEntity palletBox = new PalletBoxEntity();
+                palletBox.setBox(box);
+                palletBox.setPallet(saved);
+
+                palletBoxRepository.save(palletBox);
+            }
+        }
+
         auditLogService.record(
                 "PALLET_UPDATED",
                 "PALLET",
