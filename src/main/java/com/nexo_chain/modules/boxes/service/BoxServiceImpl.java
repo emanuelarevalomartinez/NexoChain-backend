@@ -125,6 +125,36 @@ public class BoxServiceImpl implements BoxService {
 
         BoxEntity saved = boxRepository.save(box);
 
+        if (updateBoxDTO.lots() != null) {
+            boxLotRepository.deleteAllByBoxId(saved.getId());
+            boxLotRepository.flush();
+
+            for (var item : updateBoxDTO.lots()) {
+                LotEntity lot = lotRepository.findById(item.lotId())
+                        .orElseThrow(() -> new ApplicationException(ErrorMessage.LOT_NOT_FOUND_ID, item.lotId()));
+
+                currentUserService.assertCompanyAccess(lot.getOriginCompany().getId());
+
+                if (!lot.getOriginCompany().getId().equals(saved.getCompany().getId())) {
+                    throw new ApplicationException(ErrorMessage.BOX_LOT_DIFFERENT_COMPANY, lot.getId());
+                }
+
+                BoxLotId boxLotId = new BoxLotId(saved.getId(), lot.getId());
+
+                if (boxLotRepository.existsById(boxLotId)) {
+                    throw new ApplicationException(ErrorMessage.BOX_LOT_CONFLICT, lot.getId());
+                }
+
+                BoxLotEntity boxLot = new BoxLotEntity();
+                boxLot.setId(boxLotId);
+                boxLot.setBox(saved);
+                boxLot.setLot(lot);
+                boxLot.setQuantity(item.quantity());
+
+                boxLotRepository.save(boxLot);
+            }
+        }
+
         auditLogService.record(
                 "BOX_UPDATED",
                 "BOX",

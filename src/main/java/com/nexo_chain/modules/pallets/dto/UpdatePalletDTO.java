@@ -8,7 +8,9 @@ public record UpdatePalletDTO(
         @Size(max = 100, message = "Pallet code cannot exceed 100 characters")
         String palletCode,
 
-        PalletStatus status
+        PalletStatus status,
+
+        java.util.List<java.util.UUID> boxIds
 
 ) {
 }
