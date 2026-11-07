@@ -1,5 +1,8 @@
 package com.nexo_chain.modules.receipts.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import com.nexo_chain.modules.receipts.dto.CreateReceiptDTO;
 import com.nexo_chain.modules.receipts.dto.ReceiptItemResponseDTO;
 import com.nexo_chain.modules.receipts.dto.ReceiptResponseDTO;
@@ -17,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
+@Tag(name = "Receipts", description = "Full or partial shipment receipts and receipt item queries.")
 @RestController
 @RequestMapping("/receipts")
 @AllArgsConstructor
@@ -25,6 +29,8 @@ public class ReceiptController {
     private final ReceiptService receiptService;
 
     @PostMapping
+    @Operation(summary = "Create receipt", description = "Create receipt. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Resource created successfully")
     public ResponseEntity<ApiResponse<ReceiptResponseDTO>> createReceipt(
             @Valid @RequestBody CreateReceiptDTO createReceiptDTO
     ) {
@@ -39,6 +45,8 @@ public class ReceiptController {
     }
 
     @GetMapping
+    @Operation(summary = "List receipts", description = "List receipts. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<ReceiptResponseDTO>>> findAllReceipts(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
@@ -50,6 +58,8 @@ public class ReceiptController {
     }
 
     @GetMapping("/search")
+    @Operation(summary = "Search receipts", description = "Search receipts. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<ReceiptResponseDTO>>> searchReceipts(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -69,6 +79,8 @@ public class ReceiptController {
     }
 
     @GetMapping("/shipments/{shipmentId}")
+    @Operation(summary = "List receipts for a shipment", description = "List receipts for a shipment. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<List<ReceiptResponseDTO>>> findReceiptsByShipment(
             @PathVariable UUID shipmentId
     ) {
@@ -79,6 +91,8 @@ public class ReceiptController {
     }
 
     @GetMapping("/{id}/items")
+    @Operation(summary = "List receipt items", description = "List receipt items. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<List<ReceiptItemResponseDTO>>> findReceiptItems(
             @PathVariable UUID id
     ) {
@@ -89,6 +103,8 @@ public class ReceiptController {
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Get receipt by ID", description = "Get receipt by ID. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<ReceiptResponseDTO>> findReceiptById(@PathVariable UUID id) {
 
         ReceiptResponseDTO receipt = receiptService.findReceiptById(id);

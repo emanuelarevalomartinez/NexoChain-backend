@@ -1,5 +1,8 @@
 package com.nexo_chain.modules.incidents.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import com.nexo_chain.modules.incidents.dto.*;
 import com.nexo_chain.modules.incidents.enums.IncidentSeverity;
 import com.nexo_chain.modules.incidents.enums.IncidentStatus;
@@ -16,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
+@Tag(name = "Incidents", description = "Create, track, search, and resolve traceability incidents.")
 @RestController
 @RequestMapping("/incidents")
 @AllArgsConstructor
@@ -24,6 +28,8 @@ public class IncidentController {
     private final IncidentService incidentService;
 
     @PostMapping
+    @Operation(summary = "Create incident", description = "Create incident. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Resource created successfully")
     public ResponseEntity<ApiResponse<IncidentResponseDTO>> createIncident(
             @Valid @RequestBody CreateIncidentDTO createIncidentDTO
     ) {
@@ -38,6 +44,8 @@ public class IncidentController {
     }
 
     @GetMapping
+    @Operation(summary = "List incidents", description = "List incidents. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<IncidentResponseDTO>>> findAllIncidents(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
@@ -49,6 +57,8 @@ public class IncidentController {
     }
 
     @GetMapping("/search")
+    @Operation(summary = "Search incidents", description = "Search incidents. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<IncidentResponseDTO>>> searchIncidents(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -71,6 +81,8 @@ public class IncidentController {
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Get incident by ID", description = "Get incident by ID. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<IncidentResponseDTO>> findIncidentById(@PathVariable UUID id) {
 
         IncidentResponseDTO incident = incidentService.findIncidentById(id);
@@ -79,6 +91,8 @@ public class IncidentController {
     }
 
     @PutMapping("/{id}")
+    @Operation(summary = "Update incident", description = "Update incident. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<IncidentResponseDTO>> updateIncident(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateIncidentDTO updateIncidentDTO
@@ -94,6 +108,8 @@ public class IncidentController {
     }
 
     @PostMapping("/{id}/resolve")
+    @Operation(summary = "Resolve incident", description = "Resolve incident. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<IncidentResponseDTO>> resolveIncident(
             @PathVariable UUID id,
             @Valid @RequestBody ResolveIncidentDTO resolveIncidentDTO

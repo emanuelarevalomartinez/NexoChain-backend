@@ -1,5 +1,8 @@
 package com.nexo_chain.modules.inventory.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import com.nexo_chain.modules.inventory.dto.CreateInventoryAdjustmentDTO;
 import com.nexo_chain.modules.inventory.dto.InventoryBalanceResponseDTO;
 import com.nexo_chain.modules.inventory.dto.InventoryMovementResponseDTO;
@@ -14,6 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "Inventory", description = "Query balances and movements, and register signed adjustments.")
 @RestController
 @RequestMapping("/inventory")
 @AllArgsConstructor
@@ -22,6 +26,8 @@ public class InventoryController {
     private final InventoryService inventoryService;
 
     @GetMapping("/balances")
+    @Operation(summary = "List inventory balances", description = "List inventory balances. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<InventoryBalanceResponseDTO>>> findAllBalances(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
@@ -34,6 +40,8 @@ public class InventoryController {
     }
 
     @GetMapping("/balances/search")
+    @Operation(summary = "Search inventory balances", description = "Search inventory balances. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<InventoryBalanceResponseDTO>>> searchBalances(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -48,6 +56,8 @@ public class InventoryController {
     }
 
     @GetMapping("/movements")
+    @Operation(summary = "List inventory movements", description = "List inventory movements. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<InventoryMovementResponseDTO>>> findAllMovements(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
@@ -60,6 +70,8 @@ public class InventoryController {
     }
 
     @GetMapping("/movements/search")
+    @Operation(summary = "Search inventory movements", description = "Search inventory movements. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<InventoryMovementResponseDTO>>> searchMovements(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -74,6 +86,8 @@ public class InventoryController {
     }
 
     @PostMapping("/adjustments")
+    @Operation(summary = "Register inventory adjustment", description = "Register inventory adjustment. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Resource created successfully")
     public ResponseEntity<ApiResponse<Boolean>> registerAdjustment(
             @Valid @RequestBody CreateInventoryAdjustmentDTO createInventoryAdjustmentDTO
     ) {

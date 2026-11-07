@@ -1,5 +1,8 @@
 package com.nexo_chain.modules.pallets.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import com.nexo_chain.modules.pallets.dto.*;
 import com.nexo_chain.modules.pallets.enums.PalletStatus;
 import com.nexo_chain.modules.pallets.service.PalletService;
@@ -14,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
+@Tag(name = "Pallets", description = "Create, list, search, and bulk-update pallets with their boxes.")
 @RestController
 @RequestMapping("/pallets")
 @AllArgsConstructor
@@ -22,6 +26,8 @@ public class PalletController {
     private final PalletService palletService;
 
     @PostMapping
+    @Operation(summary = "Create pallet with optional boxes", description = "Create pallet with optional boxes. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Resource created successfully")
     public ResponseEntity<ApiResponse<PalletResponseDTO>> createPallet(
             @Valid @RequestBody CreatePalletDTO createPalletDTO
     ) {
@@ -36,6 +42,8 @@ public class PalletController {
     }
 
     @GetMapping
+    @Operation(summary = "List pallets", description = "List pallets. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<PalletResponseDTO>>> findAllPallets(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
@@ -47,6 +55,8 @@ public class PalletController {
     }
 
     @GetMapping("/search")
+    @Operation(summary = "Search pallets", description = "Search pallets. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<PalletResponseDTO>>> searchPallets(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -62,6 +72,8 @@ public class PalletController {
     }
 
     @GetMapping("{id}")
+    @Operation(summary = "Get pallet by ID", description = "Get pallet by ID. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PalletResponseDTO>> findPalletById(@PathVariable UUID id) {
 
         PalletResponseDTO pallet = palletService.findPalletById(id);
@@ -70,6 +82,8 @@ public class PalletController {
     }
 
     @PutMapping("{id}")
+    @Operation(summary = "Update pallet and replace its boxes", description = "Update pallet and replace its boxes. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PalletResponseDTO>> updatePallet(
             @PathVariable UUID id,
             @Valid @RequestBody UpdatePalletDTO updatePalletDTO
@@ -85,6 +99,8 @@ public class PalletController {
     }
 
     @DeleteMapping("{id}")
+    @Operation(summary = "Delete pallet", description = "Delete pallet. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<Boolean>> deletePalletById(@PathVariable UUID id) {
 
         palletService.deletePallet(id);

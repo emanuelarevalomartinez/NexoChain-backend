@@ -1,360 +1,434 @@
-# NexoChain-backend
+<div align="center">
 
-**Backend REST API for the Nexo-Chain platform, built with Spring Boot 4, Java 25, and PostgreSQL.**
+# NexoChain Backend
 
-Nexo-Chain provides a modular authentication and user-management API, ready to be consumed by any frontend. It ships with JWT-based authentication, refresh tokens, role-based access, and full OpenAPI documentation out of the box.
+**REST API backend for multi-company traceability of lots, boxes, pallets, shipments, receipts, transformations, and inventory.**
 
-## Description
+<p>
+  <img src="https://img.shields.io/badge/Java-25-orange?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 25">
+  <img src="https://img.shields.io/badge/Spring_Boot-4.1.1-6DB33F?style=for-the-badge&logo=springboot&logoColor=white" alt="Spring Boot 4.1.1">
+  <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL 16">
+  <img src="https://img.shields.io/badge/Maven-Build-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white" alt="Maven">
+  <img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Compose">
+  <img src="https://img.shields.io/badge/License-Apache_2.0-blue?style=for-the-badge" alt="Apache 2.0">
+</p>
 
-This project serves as:
+</div>
 
-- A REST API for authentication and user management
-- A Dockerized environment with PostgreSQL and pgAdmin preconfigured
-- A fully documented API via Swagger UI
+## 📌 Description
 
-The API includes:
+NexoChain Backend is a REST API built with **Spring Boot 4, Java 25, and PostgreSQL** for product traceability across a multi-company supply chain. It is ready to be consumed by any frontend and includes JWT authentication, refresh tokens, role-based authorization, auditable inventory, and interactive OpenAPI documentation.
 
-- User registration and login
-- JWT access tokens + refresh tokens
-- Role-based users (SUPER_ADMIN, ADMIN, MANAGER, OPERATOR)
-- Company-scoped user management
-- Full validation on all incoming DTOs
-- Multi-environment friendly (local + Docker)
+The system covers:
 
-## Main Features
+- Authentication and company-scoped user management.
+- Category, product, and product-component catalogs.
+- Lots, boxes, pallets, and their hierarchical relationships.
+- Inventory through signed, append-only movements.
+- Shipments between companies, full or partial receipts, and automatic discrepancy incidents.
+- Transformations that consume input lots and generate output lots.
+- Full traceability by lot, box, pallet, and QR code.
+- Audit logs, reminders, metrics, global search, and exports.
+- A seed module to clear the system, generate demo data, and recover the superadmin.
+- Documentation for every controller in Swagger UI with title, description, and successful and error responses.
 
-- JWT authentication & refresh tokens
-- User CRUD with role management
-- Company-scoped users, products, lots, boxes, pallets and inventory
-- Signed, append-only inventory movements with derived balances
-- Shipments, destination receipts and automatic discrepancy incidents
-- Lot transformations with consumed inputs and generated output lots
-- Incidents with manual/automatic creation, updates and resolution
-- Append-only audit logs with JSONB details
-- Lot, box, pallet and QR traceability
-- User-scoped reminders generated daily at 02:00 America/Havana
-- Platform or company metrics for dashboards, restricted to administrators
-- PostgreSQL 16 database
-- Docker Compose setup (DB + pgAdmin + App)
-- Swagger UI for live API exploration
-- Full Spring Boot 4 + Java 25 + Maven environment
-- Clean layered architecture (controller / service / repository)
+## ✨ Main Features
 
-## Installation & Usage
+| Module | Functionality |
+| --- | --- |
+| Authentication | Login, registration, refresh tokens, authenticated profile, and temporary lockout after failed attempts. |
+| Users | User CRUD, search, roles `SUPER_ADMIN`, `ADMIN`, `MANAGER`, `OPERATOR`, and profile images. |
+| Companies | Company registration and administration, associated users, and images. `SUPER_ADMIN` can operate across all companies. |
+| Catalog | Company-scoped categories and products, filters, search, and images. |
+| Components | Product recipes or components, including transactional bulk creation and replacement. |
+| Lots | Creation, search, statuses, status history, images, and QR codes. |
+| Packaging | Boxes with associated lots and pallets with associated boxes, including bulk updates. |
+| Inventory | Append-only movements and derived balances; never negative and always equal to the sum of movements per company and lot. |
+| Shipments | Drafts, dispatch, cancellation, and item management between companies. |
+| Receipts | Partial or final receipts, quantity validation, and discrepancy incidents. |
+| Transformations | Input lot consumption, output lot generation, and cancellation with compensating movements. |
+| Incidents | Manual or automatic creation, tracking, search, and resolution. |
+| Traceability | Lot, box, and pallet history, plus QR resolution with type `LOT`, `BOX`, or `PALLET`. |
+| Audit | Append-only log with JSONB details. |
+| Reminders | User-scoped reminders, deduplicated by user/type/day and generated by a scheduler. |
+| Metrics | General indicators and trends for dashboards, restricted to administrators. |
+| Global search | Cross-entity search honoring the user's role and company scope. |
+| Exports | Download as `csv`, `xlsx`, or `pdf` for products, lots, shipments, incidents, inventory, audit logs, and traceability. |
+| Seed | Full cleanup, cleanup preserving the configured superadmin, demo data with relative dates, and superadmin recovery. |
+| Documentation | Swagger UI with titles, descriptions, successful responses, and a global error catalog. |
 
-### Prerequisites
+## 🚀 Installation & Usage
 
-- Docker & Docker Compose installed
-- Java 25 (only needed if you want to run outside Docker)
-- Git
+### Requirements
+
+- Docker and Docker Compose.
+- Java 25 (only when running outside Docker).
+- Git.
 
 ### Clone the repository
 
-    git clone https://github.com/emanuelarevalomartinez/NexoChain-backend.git
-    cd NexoChain-backend
+```bash
+git clone https://github.com/emanuelarevalomartinez/NexoChain-backend.git
+cd NexoChain-backend
+```
 
 ### Run the full stack (recommended)
 
-Everything runs inside Docker - the app, the database, and pgAdmin.
+Everything runs in Docker: the application, PostgreSQL, and pgAdmin.
 
-    cd docker
-    docker compose up -d
+```bash
+cd docker
+docker compose up -d
+```
 
-If your environment requires the corporate proxy, use the proxy compose file instead:
+If your environment requires the corporate proxy, use the proxy Compose file instead:
 
-    cd docker
-    docker compose -f docker-compose.proxy.yml up -d
+```bash
+cd docker
+docker compose -f docker-compose.proxy.yml up -d
+```
 
-Once the containers are running, open your browser and navigate to:
+Once the containers are ready, open:
 
-    http://localhost:2002/api/v1/swagger-ui.html
+```text
+http://localhost:2002/api/v1/swagger-ui.html
+```
 
-This will open the Swagger UI, where you can explore and test every endpoint directly.
+Swagger UI lets you explore and test every endpoint. The raw OpenAPI specification is available at:
+
+```text
+http://localhost:2002/api/v1/api-docs
+```
 
 ### Stop the stack
 
-    cd docker
-    docker compose down
+```bash
+cd docker
+docker compose down
+```
 
-With the proxy compose file:
+With the proxy file:
 
-    cd docker
-    docker compose -f docker-compose.proxy.yml down
+```bash
+cd docker
+docker compose -f docker-compose.proxy.yml down
+```
 
-### View the app logs
+### View application logs
 
-    docker compose logs -f nexo-chain-app
+```bash
+docker compose logs -f nexo-chain-app
+```
 
 ### Apply backend changes
 
-The app container mounts the project and runs `mvn clean spring-boot:run` on every
-start. The `clean` is intentional: it forces Maven to recompile all backend sources so
-new endpoints and changes are always present.
+The application container mounts the project and runs `mvn clean spring-boot:run` on every startup. The `clean` step is intentional: it forces Maven to recompile all sources so new endpoints and changes are always present.
 
-    cd docker
-    docker compose down
-    docker compose up -d
-    docker compose logs -f nexo-chain-app
+```bash
+cd docker
+docker compose down
+docker compose up -d
+docker compose logs -f nexo-chain-app
+```
 
-If you use the proxy compose file, add `-f docker-compose.proxy.yml` to each command.
+If you use the proxy Compose file, add `-f docker-compose.proxy.yml` to each command.
 
-Wait until the log shows `Started NexoChainApplication` before testing the endpoints.
+Wait for the `Started NexoChainApplication` message before testing the endpoints.
 
-Why `down` alone was not enough:
+Why `down` alone is not enough:
 
-- `down` removes the container, but compiled classes live in the host `target/`
-  directory (the bind mount) and survive `down`.
-- Without `clean`, Maven incremental compilation can decide that the old classes are
-  still up to date and reuse them.
-- `mvn spring-boot:run` does not watch source files while running. DevTools only
-  restarts the JVM when compiled class files change; it does not compile Java.
+- `down` removes the container, but compiled classes live in the host `target/` directory through the bind mount and survive `down`.
+- Without `clean`, Maven incremental compilation may reuse old classes.
+- `mvn spring-boot:run` does not watch source files while running. DevTools only restarts the JVM when compiled class files change; it does not compile Java.
 
-The container compiles as `root`, so the host `target/` directory can end up with
-root-owned files. If a host Maven or IntelliJ build complains about permissions, fix the
-ownership once:
+The container compiles as `root`, so `target/` can end up owned by root. If Maven or IntelliJ fails due to permissions, fix ownership once:
 
-    docker run --rm -v "$PWD/..":/app eclipse-temurin:25-jdk-alpine chown -R 1000:1000 /app/target
+```bash
+docker run --rm -v "$PWD/..":/app eclipse-temurin:25-jdk-alpine chown -R 1000:1000 /app/target
+```
 
-Do not mount a named volume on `/app/target`: Maven `clean` needs to delete that
-directory, and Docker refuses to delete a volume mount point (`Resource busy`).
+Do not mount a named volume on `/app/target`: Maven `clean` must delete that directory, and Docker refuses to delete a volume mount point (`Resource busy`).
 
-If you want to force a fresh container even when the compose configuration did not
-change:
+To force a fresh container even when the Compose configuration has not changed:
 
-    docker compose up -d --force-recreate
+```bash
+docker compose up -d --force-recreate
+```
 
-Both compose files use `name: nexo-chain`, so `docker compose down` only removes the
-NexoChain project containers. Previously every compose folder named `docker` shared the
-same Compose project name, so `down` could remove containers from unrelated projects.
+Both Compose files use `name: nexo-chain`, so `docker compose down` only removes NexoChain project containers. Previously, every directory named `docker` shared the same Compose project name, and `down` could remove containers from unrelated projects.
 
-If you change `pom.xml`, use the same `down` / `up` flow; Maven re-resolves dependencies
-on every start.
+If you change `pom.xml`, use the same `down` / `up` flow; Maven resolves dependencies again on every startup.
 
 ### Troubleshooting
 
-If the app container fails with `address already in use` on port 2002, another app is
-already listening. This is usually a Spring Boot run configuration started from IntelliJ.
-Stop it before starting the container:
+If the container fails with `address already in use` on port 2002, another process is already listening. This is usually a Spring Boot run configuration started from IntelliJ. Stop it before starting the container:
 
-    ss -ltnp | grep ':2002'
+```bash
+ss -ltnp | grep ':2002'
+```
 
-Do not run the application from IntelliJ and from Docker at the same time: both use port
-2002 and the same `target/classes` directory.
+Do not run the application from IntelliJ and from Docker at the same time: both use port 2002 and the same `target/classes` directory.
 
-The Compose warning about the `nexo_chain_maven_cache` volume is harmless. The volume is
-reused, so Maven dependencies are not downloaded again on every start.
+The Compose warning about the `nexo_chain_maven_cache` volume is harmless. The volume is reused so Maven dependencies are not downloaded on every startup.
 
-## Architecture & Routing
+### Architecture and routes
 
-All API routes are prefixed with /api/v1.
+All routes are prefixed with `/api/v1`.
 
-| Route                              | Section             | Description                                      |
-| ---------------------------------- | ------------------- | ------------------------------------------------ |
-| /api/v1/swagger-ui.html            | Swagger UI          | Interactive API documentation                    |
-| /api/v1/api-docs                   | OpenAPI JSON        | Raw OpenAPI specification                        |
-| /api/v1/auth/**                    | Authentication      | Register, login, refresh tokens                  |
-| /api/v1/users/**                   | User Management     | User CRUD, search, lookup by email or username   |
-| /api/v1/companies/**               | Companies           | Company registration and management              |
-| /api/v1/categories/**              | Categories          | Company-scoped product categories                |
-| /api/v1/products/**                | Products            | Products, search and image upload/download       |
-| /api/v1/product-components/**      | Product Components  | Components that make up a product, including bulk create/update |
-| /api/v1/reminders/**               | Reminders            | User-scoped reminders generated by the scheduler  |
-| /api/v1/metrics/**                 | Metrics              | Platform or company metrics for dashboards        |
-| /api/v1/lots/**                    | Lots                | Lots, search, images and status history          |
-| /api/v1/boxes/**                   | Boxes               | Box management                                   |
-| /api/v1/pallets/**                 | Pallets             | Pallet management                                |
-| /api/v1/pallet-boxes/**            | Pallet-Box Links    | Assign boxes to pallets                          |
-| /api/v1/box-lots/**                | Box-Lot Links       | Assign lots to boxes                             |
-| /api/v1/inventory/movements/**     | Inventory           | Append-only inventory movements                  |
-| /api/v1/inventory/balances/**      | Inventory           | Current inventory balance per company and lot    |
-| /api/v1/inventory/adjustments/**   | Inventory           | Manual inventory adjustments                     |
-| /api/v1/shipments/**               | Shipments           | Draft, dispatch, cancellation and shipment items |
-| /api/v1/receipts/**                | Receipts            | Destination receipts and received quantities     |
-| /api/v1/transformations/**         | Transformations     | Input consumption, output lots and cancellation  |
-| /api/v1/incidents/**               | Incidents           | Operational incidents, search and resolution     |
-| /api/v1/audit-logs/**              | Audit Logs          | Append-only audit trail (ADMIN / SUPER_ADMIN)    |
-| /api/v1/traceability/**            | Traceability        | Lot, box, pallet and QR history                  |
+| Route | Section | Description |
+| --- | --- | --- |
+| `/api/v1/swagger-ui.html` | Swagger UI | Interactive API documentation. |
+| `/api/v1/api-docs` | OpenAPI JSON | OpenAPI specification. |
+| `/api/v1/auth/**` | Authentication | Registration, login, profile, and refresh tokens. |
+| `/api/v1/users/**` | Users | CRUD, search, profiles, and images. |
+| `/api/v1/companies/**` | Companies | Company registration and administration. |
+| `/api/v1/categories/**` | Categories | Company-scoped categories and associated products. |
+| `/api/v1/products/**` | Products | Products, search, and images. |
+| `/api/v1/product-components/**` | Components | Product components and recipes, including bulk creation. |
+| `/api/v1/reminders/**` | Reminders | Reminders for the authenticated user and administration. |
+| `/api/v1/metrics/**` | Metrics | Indicators and trends for dashboards. |
+| `/api/v1/lots/**` | Lots | Lots, search, images, statuses, and QR codes. |
+| `/api/v1/boxes/**` | Boxes | Box management and associated lots. |
+| `/api/v1/pallets/**` | Pallets | Pallet management and associated boxes. |
+| `/api/v1/pallet-boxes/**` | Pallet boxes | Individual box-to-pallet assignment. |
+| `/api/v1/box-lots/**` | Box lots | Individual lot-to-box assignment. |
+| `/api/v1/inventory/movements/**` | Inventory | Append-only movements. |
+| `/api/v1/inventory/balances/**` | Inventory | Current balance per company and lot. |
+| `/api/v1/inventory/adjustments/**` | Inventory | Manual inventory adjustments. |
+| `/api/v1/shipments/**` | Shipments | Drafts, dispatch, cancellation, and items. |
+| `/api/v1/receipts/**` | Receipts | Destination receipts and received quantities. |
+| `/api/v1/transformations/**` | Transformations | Input consumption, output generation, and cancellation. |
+| `/api/v1/incidents/**` | Incidents | Operational incidents, search, and resolution. |
+| `/api/v1/audit-logs/**` | Audit | Append-only audit log for `ADMIN` and `SUPER_ADMIN`. |
+| `/api/v1/traceability/**` | Traceability | Lot, box, pallet, and QR history. |
+| `/api/v1/search/global` | Global search | Cross-entity search scoped by role and company. |
+| `/api/v1/exports/**` | Exports | CSV, XLSX, and PDF downloads. |
+| `/api/v1/seed/**` | Seed | Cleanup (full or preserving the configured superadmin), demo data, and superadmin recovery. |
 
-Note: Swagger UI is the fastest way to explore the API without writing any client code.
-Note: All authenticated endpoints require a Bearer token obtained from the login endpoint.
-Note: Company-scoped resources are filtered from the authenticated token. `SUPER_ADMIN` sees every company; the other roles only see their own company.
-Note: Uploaded images are stored under `files/images/products` and `files/images/lots`. The database only stores the generated filename. Images are served publicly through `GET /products/{id}/image` and `GET /lots/{id}/image`, so the real filesystem location is never exposed.
+Important notes:
 
-## Operational Workflows
+- Swagger UI is the fastest way to explore the API without writing client code.
+- All authenticated endpoints require a Bearer token obtained from `POST /auth/login`.
+- Company-scoped resources are filtered from the token. `SUPER_ADMIN` sees every company; other roles only see their own company.
+- Images are stored under `files/images/products`, `files/images/lots`, `files/images/categories`, `files/images/users`, and `files/images/companies`. The database stores only the generated filename. Images are served publicly through `GET /{resource}/{id}/image` without exposing the real filesystem path.
+- Every controller includes OpenAPI documentation: title, description, successful response, and common error responses (`400`, `401`, `403`, `404`, `409`, `429`, `500`).
 
-### Inventory invariants
+### Operational workflows
 
-- `inventory_movements` is append-only. Entries are never updated or deleted.
-- Positive quantities enter stock (`LOT_CREATED`, `RECEIPT_IN`, `TRANSFORMATION_OUTPUT`); negative quantities leave stock (`DISPATCH_OUT`, `TRANSFORMATION_CONSUMPTION`).
+#### Inventory invariants
+
+- `inventory_movements` is append-only: records are never updated or deleted.
+- Positive quantities add stock (`LOT_CREATED`, `RECEIPT_IN`, `TRANSFORMATION_OUTPUT`); negative quantities remove stock (`DISPATCH_OUT`, `TRANSFORMATION_CONSUMPTION`).
 - `inventory_balances` is derived from movements and is unique per `(company_id, lot_id)`.
-- A balance can never be negative, and it must always equal `SUM(inventory_movements.quantity)` for the same company and lot.
-- Manual adjustments require notes and can be persisted as either positive or negative `ADJUSTMENT` movements.
+- A balance can never be negative and must always equal `SUM(inventory_movements.quantity)` for the same company and lot.
+- Manual adjustments require notes and are stored as positive or negative `ADJUSTMENT` movements.
 
-### Shipment and receipt flow
+#### Shipment and receipt flow
 
 1. The origin company creates a `DRAFT` shipment with its items.
 2. `POST /shipments/{id}/dispatch` validates stock and applies one `DISPATCH_OUT` movement per item.
 3. The shipment moves to `DISPATCHED`; cancellation is only allowed while it is still `DRAFT`.
 4. The destination company creates receipts with `POST /receipts`.
 5. A non-final receipt marks the shipment as `PARTIALLY_RECEIVED`.
-6. A final receipt marks it as `RECEIVED`, or `DISCREPANCY` when any dispatched quantity is still pending.
+6. A final receipt marks it as `RECEIVED`, or `DISCREPANCY` when any dispatched quantity remains pending.
 7. A final receipt with shortfalls automatically creates a `QUANTITY_DISCREPANCY` incident.
-8. Received quantities cannot exceed the dispatched quantity, and a shipment cannot receive two final receipts.
+8. Received quantities cannot exceed dispatched quantities, and a shipment cannot have two final receipts.
 
-### Transformations
+#### Transformations
 
 1. `POST /transformations` consumes each input lot with `TRANSFORMATION_CONSUMPTION`.
-2. The transformation creates output lots directly and registers them with `TRANSFORMATION_OUTPUT`.
+2. The transformation creates output lots and registers them with `TRANSFORMATION_OUTPUT`.
 3. Output lot codes must be unique within the company, and the company must own or hold inventory for the input lots.
-4. `POST /transformations/{id}/cancel` appends offsetting `ADJUSTMENT` movements instead of modifying or deleting history.
+4. `POST /transformations/{id}/cancel` adds compensating `ADJUSTMENT` movements instead of modifying or deleting history.
 
-### Incidents and audit logs
+#### Incidents and audit logs
 
-- Incidents can be created manually, updated, searched and resolved. Blocking or recalling a lot also creates an automatic incident.
+- Incidents can be created manually, updated, searched, and resolved. Blocking or recalling a lot also creates an automatic incident.
 - Audit entries are append-only and store `details` as PostgreSQL `jsonb`.
 - `GET /audit-logs` and `/audit-logs/search` are restricted to `SUPER_ADMIN` and `ADMIN`.
-- Operational reads for shipments, receipts, transformations, incidents and traceability are available to `SUPER_ADMIN`, `ADMIN`, `MANAGER` and `OPERATOR`; mutations are restricted to `SUPER_ADMIN`, `ADMIN` and `MANAGER`.
+- Reads for shipments, receipts, transformations, incidents, and traceability are available to `SUPER_ADMIN`, `ADMIN`, `MANAGER`, and `OPERATOR`; mutations are restricted to `SUPER_ADMIN`, `ADMIN`, and `MANAGER`.
 
-### Traceability and QR
+#### Traceability and QR
 
-- `GET /traceability/lots/{lotId}` reconstructs a lot history from inventory movements, status changes, shipments, receipts, transformations, incidents, boxes and pallets.
+- `GET /traceability/lots/{lotId}` reconstructs a lot's history from inventory movements, status changes, shipments, receipts, transformations, incidents, boxes, and pallets.
 - `GET /traceability/boxes/{boxId}` and `GET /traceability/pallets/{palletId}` return the hierarchy and related lot histories.
-- `GET /traceability/qr/{qrToken}` accepts the UUID stored in the QR and returns `type` as `LOT`, `BOX` or `PALLET`, plus the corresponding traceability payload.
-- A company only sees traceability records for its own lots, inventory positions and operational documents. `SUPER_ADMIN` sees all companies.
+- `GET /traceability/qr/{qrToken}` accepts the UUID stored in the QR code and returns `type` as `LOT`, `BOX`, or `PALLET`, plus the corresponding traceability payload.
+- A company only sees traceability for its own lots, inventory positions, and operational documents. `SUPER_ADMIN` sees all companies.
 
-### Product components and category products
+#### Product components and category products
 
-- `GET /categories/{categoryId}/products` returns the products of a category with pagination, optional `searchTerm` and `active` filter.
+- `GET /categories/{categoryId}/products` returns the products in a category with pagination, optional `searchTerm`, and an `active` filter.
 - `POST /product-components/bulk` creates several product-component relations in one transaction using `{ "productId": "...", "components": [ { "componentProductId": "...", "quantity": 1 } ] }`.
 - `PUT /product-components/bulk` replaces the full component list of a product in one transaction using the same payload.
-- `GET /product-components/by-product/{productId}` returns every component relation of a product.
-- Deleting a product cascades its own product-component relations. A product that is used as a component of another product, or that has lots, cannot be deleted.
-- Category deletion is blocked while products are assigned. Box and pallet deletion cascade their box-lot and pallet-box links; lots and boxes themselves remain.
+- `GET /product-components/by-product/{productId}` returns every component relation for a product.
+- Deleting a product cascades its own product-component relations. A product used as a component of another product, or one that has lots, cannot be deleted.
+- Category deletion is blocked while products are assigned. Deleting boxes and pallets cascades their box-lot and pallet-box links; the lots and boxes themselves remain.
 
-### Reminders
+#### Reminders
 
-- `GET /reminders` returns the reminders of the authenticated user with filters by status, type, priority and date.
-- `GET /reminders/unread-count`, `PUT /reminders/{id}/read`, `PUT /reminders/{id}/dismiss` and `PUT /reminders/read-all` manage reminder state.
-- `GET /reminders/search` is available to `SUPER_ADMIN` and `ADMIN` for company/platform filtering.
+- `GET /reminders` returns the authenticated user's reminders with filters by status, type, priority, and date.
+- `GET /reminders/unread-count`, `PUT /reminders/{id}/read`, `PUT /reminders/{id}/dismiss`, and `PUT /reminders/read-all` manage reminder state.
+- `GET /reminders/search` is available to `SUPER_ADMIN` and `ADMIN` with company or platform filters.
 - `POST /reminders/generate` manually triggers reminder generation.
-- A scheduler runs every day at 02:00 `America/Havana` and creates role-specific reminders for active users. Reminders are deduplicated per user, type and day.
-- Reminder timing, timezone and lookback windows are configured through `app.reminders.*` properties.
-- Reminders are user-scoped: a normal request only returns reminders whose `user_id` matches the token. Administrators can filter reminders by user or company according to their scope.
+- A scheduler runs every day at 02:00 `America/Havana` and creates role-specific reminders for active users. Reminders are deduplicated per user, type, and day.
+- Timezone, frequency, and review windows are configured through `app.reminders.*` properties.
+- Reminders are user-scoped: a normal request only returns reminders for the token's `user_id`. Administrators can filter by user or company according to their scope.
 
-## Integrated Tools
+### Demo data and recovery (Seed)
 
-| Tool           | Purpose                    | Where to Access                              |
-| -------------- | -------------------------- | -------------------------------------------- |
-| PostgreSQL     | Primary database           | Exposed on port 5678                         |
-| pgAdmin        | Database administration UI | http://localhost:8084                        |
-| Swagger UI     | API exploration & testing  | http://localhost:2002/api/v1/swagger-ui.html |
+The `seed` module prepares the environment without manually entering data. Demo data lives in a dedicated catalog (`src/main/java/com/nexo_chain/modules/seed/catalog/DemoSeedCatalog.java`) and is created in cascade with dates relative to the execution time, never with fixed dates that would become stale.
 
-### pgAdmin Access
+| Endpoint | Access | Description |
+| --- | --- | --- |
+| `POST /api/v1/seed/clear` | `SUPER_ADMIN` | Deletes **every** row in the current schema with `TRUNCATE ... CASCADE`. Tables are preserved, but users and the superadmin are also deleted. |
+| `POST /api/v1/seed/clear-keep-admin` | `SUPER_ADMIN` | Deletes every row in the current schema except the user configured in `app.bootstrap.super-admin.email`. All companies, users, catalog data, inventory, shipments, receipts, transformations, incidents, reminders, and audit records are removed. The superadmin is detached from any company and keeps its current password, role, active status, and profile image. If the configured superadmin does not exist, the operation returns `404` and deletes nothing. |
+| `POST /api/v1/seed/demo?reset=true` | `SUPER_ADMIN` | Clears the database and creates companies, users, categories, products, components, lots, inventory, boxes, pallets, shipments, receipts, incidents, transformations, reminders, and audit records. The configured superadmin is restored at the end. |
+| `POST /api/v1/seed/admin` | `SUPER_ADMIN` or recovery when no users exist | Creates or restores the superadmin: creates it when missing; when it exists, resets its password, role, active status, and removes any company association. |
 
-Login credentials for pgAdmin:
+Recovery notes:
 
-- Email:    admin@admin.com
-- Password: admin123
+- After `POST /seed/clear`, the database has no users. `POST /seed/admin` can be called without a token while no user exists; if users already exist, it requires a `SUPER_ADMIN` token.
+- `POST /seed/clear-keep-admin` preserves the configured superadmin row, so the current access token remains valid until it expires. Refresh tokens are deleted along with the rest of the data, so the user must log in again after the current access token expires.
+- `POST /seed/clear-keep-admin` requires the configured superadmin to exist before it runs. If it does not exist, the endpoint returns `404` and performs no deletions; run `POST /seed/admin` first.
+- `POST /seed/demo` automatically restores the superadmin when it finishes.
+- The demo catalog creates 5 companies, 13 users, 11 categories, 17 products, 17 lots, 9 boxes, 5 pallets, 6 shipments in different states, and 3 receipts (partial, complete, and with a discrepancy).
+- The password for all demo users is `passwordS5*`. Some available emails: `admin.agro@demo.local`, `admin.caribe@demo.local`, `admin.logistica@demo.local`, `admin.empaques@demo.local`.
+- The superadmin is configured in `application.properties` through `app.bootstrap.super-admin.*`.
 
-Once inside, register a new server with:
+### Integrated tools
 
-- Host:     nexo-chain-db
-- Port:     5432
-- Database: nexo_chain_db
-- User:     dev
-- Password: dev123
+| Tool | Purpose | Access |
+| --- | --- | --- |
+| PostgreSQL | Primary database | Port 5678. |
+| pgAdmin | Database administration UI | http://localhost:8084 |
+| Swagger UI | API exploration and testing | http://localhost:2002/api/v1/swagger-ui.html |
 
-## Database
+#### pgAdmin access
 
-PostgreSQL runs in a container named nexo_chain_postgres_container.
+pgAdmin credentials:
 
-- Host (from host machine):              localhost
-- Port (from host machine):              5678
-- Host (from inside Docker network):     nexo-chain-db
-- Port (from inside Docker network):     5432
-- Database:                              nexo_chain_db
-- User:                                  dev
-- Password:                              dev123
+- Email: `admin@admin.com`
+- Password: `admin123`
 
-Schema is managed automatically by Hibernate (spring.jpa.hibernate.ddl-auto=update).
+Inside pgAdmin, register a server with:
 
-Data is persisted in ../nexo-chain-db relative to the docker/ folder.
+- Host: `nexo-chain-db`
+- Port: `5432`
+- Database: `nexo_chain_db`
+- User: `dev`
+- Password: `dev123`
 
-## API Configuration
+### Database
 
-| Property            | Value              |
-| ------------------- | ------------------ |
-| App port            | 2002               |
-| Context path        | /api/v1            |
-| Swagger UI          | /swagger-ui.html   |
-| OpenAPI JSON        | /api-docs          |
-| Database            | PostgreSQL 16      |
-| Java version        | 25                 |
-| Spring Boot version | 4.1.1              |
+PostgreSQL runs in the `nexo_chain_postgres_container` container.
 
-## Tech Stack
+| Parameter | Value |
+| --- | --- |
+| Host from the host machine | `localhost` |
+| Port from the host machine | `5678` |
+| Host inside the Docker network | `nexo-chain-db` |
+| Port inside the Docker network | `5432` |
+| Database | `nexo_chain_db` |
+| User | `dev` |
+| Password | `dev123` |
 
-| Technology        | Usage                    |
-| ----------------- | ------------------------ |
-| Java 25           | Language                 |
-| Spring Boot 4.1.1 | Framework                |
-| Spring Security   | Authentication & JWT     |
-| Spring Data JPA   | Persistence              |
-| PostgreSQL 16     | Database                 |
-| Hibernate         | ORM                      |
-| Lombok            | Boilerplate reduction    |
-| JJWT              | JWT generation & parsing |
-| SpringDoc OpenAPI | Swagger UI               |
-| Maven             | Build tool               |
-| Docker Compose    | Local environment        |
+The schema is managed automatically by Hibernate (`spring.jpa.hibernate.ddl-auto=update`).
 
-## Project Structure
+Data is persisted in `../nexo-chain-db` relative to the `docker/` folder.
 
-    nexo-chain/
-    |-- docker/
-    |   `-- docker-compose.yml       <- Full stack (DB + pgAdmin + App)
-    |-- files/
-    |   `-- images/
-    |       |-- products/            <- Product uploads (git-ignored files)
-    |       `-- lots/                <- Lot uploads (git-ignored files)
-    |-- nexo-chain-db/               <- PostgreSQL data (auto-generated)
-    |-- src/
-    |   |-- main/
-    |   |   |-- java/com/nexo_chain/
-    |   |   |   |-- config/          <- Security, JWT, beans
-    |   |   |   |-- modules/
-    |   |   |   |   |-- auth/        <- Login, register, refresh
-    |   |   |   |   |-- users/       <- User CRUD and search
-    |   |   |   |   |-- companies/   <- Companies
-    |   |   |   |   |-- categories/  <- Product categories
-    |   |   |   |   |-- products/    <- Products and images
-    |   |   |   |   |-- product_components/
-    |   |   |   |   |-- lots/        <- Lots and status history
-    |   |   |   |   |-- boxes/       <- Boxes and box-lot links
-    |   |   |   |   |-- pallets/     <- Pallets and pallet-box links
-    |   |   |   |   |-- inventory/   <- Movements and balances
-    |   |   |   |   |-- shipments/   <- Shipments and shipment items
-    |   |   |   |   |-- receipts/    <- Receipts and receipt items
-    |   |   |   |   |-- transformations/ <- Transformation inputs and outputs
-    |   |   |   |   |-- incidents/   <- Operational incidents
-    |   |   |   |   |-- audit_logs/  <- Append-only audit trail
-    |   |   |   |   `-- traceability/ <- Lot, box, pallet and QR history
-    |   |   |   `-- shared/          <- Exceptions, responses, files, security
-    |   |   `-- resources/
-    |   |       `-- application.properties
-    |   `-- test/
-    |-- pom.xml
-    `-- README.md
+### API configuration
 
-## Contributing
+| Property | Value |
+| --- | --- |
+| Application port | 2002 |
+| Context path | `/api/v1` |
+| Swagger UI | `/swagger-ui.html` |
+| OpenAPI JSON | `/api-docs` |
+| Database | PostgreSQL 16 |
+| Java version | 25 |
+| Spring Boot version | 4.1.1 |
 
-1. Fork
-2. New branch
-3. Commit (Conventional Commits preferred)
-4. Pull Request
+### Project structure
 
-Feedback, features & issues welcome!
+```text
+nexo-chain/
+|-- docker/
+|   `-- docker-compose.yml       <- Full stack (DB + pgAdmin + App)
+|-- files/
+|   `-- images/
+|       |-- products/            <- Product uploads (git-ignored files)
+|       |-- lots/                <- Lot uploads
+|       |-- categories/          <- Category uploads
+|       |-- users/               <- User uploads
+|       `-- companies/           <- Company uploads
+|-- nexo-chain-db/               <- PostgreSQL data (auto-generated)
+|-- src/
+|   |-- main/
+|   |   |-- java/com/nexo_chain/
+|   |   |   |-- config/          <- Security, JWT, Swagger, and beans
+|   |   |   |-- modules/
+|   |   |   |   |-- auth/        <- Login, registration, and refresh
+|   |   |   |   |-- users/       <- Users and search
+|   |   |   |   |-- companies/   <- Companies
+|   |   |   |   |-- categories/  <- Product categories
+|   |   |   |   |-- products/    <- Products and images
+|   |   |   |   |-- product_components/
+|   |   |   |   |-- lots/        <- Lots and status history
+|   |   |   |   |-- boxes/       <- Boxes and box-lot links
+|   |   |   |   |-- pallets/     <- Pallets and pallet-box links
+|   |   |   |   |-- inventory/   <- Movements and balances
+|   |   |   |   |-- shipments/   <- Shipments and items
+|   |   |   |   |-- receipts/    <- Receipts and items
+|   |   |   |   |-- transformations/ <- Inputs and outputs
+|   |   |   |   |-- incidents/   <- Operational incidents
+|   |   |   |   |-- audit_logs/  <- Append-only audit log
+|   |   |   |   |-- reminders/   <- Reminders
+|   |   |   |   |-- metrics/     <- Metrics
+|   |   |   |   |-- search/      <- Global search
+|   |   |   |   |-- exports/     <- CSV/XLSX/PDF exports
+|   |   |   |   |-- seed/        <- Cleanup, demo data, and admin recovery
+|   |   |   |   `-- traceability/ <- Lot, box, pallet, and QR history
+|   |   |   `-- shared/          <- Exceptions, responses, files, and security
+|   |   `-- resources/
+|   |       `-- application.properties
+|   `-- test/
+|-- pom.xml
+`-- README.md
+```
 
-## License
+## 🛠 Tech Stack
 
-Apache License 2.0 - free for personal and commercial use.
+| Technology | Usage |
+| --- | --- |
+| Java 25 | Language. |
+| Spring Boot 4.1.1 | Main framework. |
+| Spring Security | Authentication, authorization, and JWT. |
+| Spring Data JPA | Persistence. |
+| PostgreSQL 16 | Database. |
+| Hibernate | ORM and schema updates. |
+| Lombok | Boilerplate reduction. |
+| JJWT | JWT generation and validation. |
+| SpringDoc OpenAPI | Swagger UI and controller documentation. |
+| Apache POI | XLSX exports. |
+| OpenPDF | PDF exports. |
+| Maven | Project build. |
+| Docker Compose | Local environment with the application, database, and pgAdmin. |
+
+## 🤝 Contributing
+
+1. Fork the repository.
+2. Create a new branch for the change.
+3. Commit using Conventional Commits when possible.
+4. Open a Pull Request describing the change and its motivation.
+
+Feedback, feature proposals, and issue reports are welcome.
+
+## 📝 License
+
+Apache License 2.0. Free for personal and commercial use.
+
+## 🔗 Repository
+
+- GitHub: [emanuelarevalomartinez/NexoChain-backend](https://github.com/emanuelarevalomartinez/NexoChain-backend)
+- Local Swagger UI: [http://localhost:2002/api/v1/swagger-ui.html](http://localhost:2002/api/v1/swagger-ui.html)
+- Local OpenAPI JSON: [http://localhost:2002/api/v1/api-docs](http://localhost:2002/api/v1/api-docs)

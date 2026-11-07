@@ -1,5 +1,8 @@
 package com.nexo_chain.modules.box_lots.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import com.nexo_chain.modules.box_lots.dto.BoxLotResponseDTO;
 import com.nexo_chain.modules.box_lots.dto.CreateBoxLotDTO;
 import com.nexo_chain.modules.box_lots.dto.UpdateBoxLotDTO;
@@ -15,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
+@Tag(name = "Box Lots", description = "Manage the relationship between boxes and the lots they contain.")
 @RestController
 @RequestMapping("/box-lots")
 @AllArgsConstructor
@@ -23,6 +27,8 @@ public class BoxLotController {
     private final BoxLotService boxLotService;
 
     @PostMapping
+    @Operation(summary = "Assign lot to box", description = "Assign lot to box. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Resource created successfully")
     public ResponseEntity<ApiResponse<BoxLotResponseDTO>> createBoxLot(
             @Valid @RequestBody CreateBoxLotDTO createBoxLotDTO
     ) {
@@ -37,6 +43,8 @@ public class BoxLotController {
     }
 
     @GetMapping("/boxes/{boxId}")
+    @Operation(summary = "List lots in a box", description = "List lots in a box. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<List<BoxLotResponseDTO>>> findLotsByBoxId(
             @PathVariable UUID boxId
     ) {
@@ -47,6 +55,8 @@ public class BoxLotController {
     }
 
     @GetMapping("/lots/{lotId}")
+    @Operation(summary = "List boxes containing a lot", description = "List boxes containing a lot. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<List<BoxLotResponseDTO>>> findBoxesByLotId(
             @PathVariable UUID lotId
     ) {
@@ -57,6 +67,8 @@ public class BoxLotController {
     }
 
     @PutMapping("/boxes/{boxId}/lots/{lotId}")
+    @Operation(summary = "Update lot quantity in a box", description = "Update lot quantity in a box. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<BoxLotResponseDTO>> updateBoxLot(
             @PathVariable UUID boxId,
             @PathVariable UUID lotId,
@@ -73,6 +85,8 @@ public class BoxLotController {
     }
 
     @DeleteMapping("/boxes/{boxId}/lots/{lotId}")
+    @Operation(summary = "Remove lot from box", description = "Remove lot from box. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<Boolean>> deleteBoxLot(
             @PathVariable UUID boxId,
             @PathVariable UUID lotId

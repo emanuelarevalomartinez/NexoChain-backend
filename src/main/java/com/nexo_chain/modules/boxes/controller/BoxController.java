@@ -1,5 +1,8 @@
 package com.nexo_chain.modules.boxes.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import com.nexo_chain.modules.boxes.dto.*;
 import com.nexo_chain.modules.boxes.enums.BoxStatus;
 import com.nexo_chain.modules.boxes.service.BoxService;
@@ -14,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
+@Tag(name = "Boxes", description = "Create, list, search, and bulk-update boxes with their lots.")
 @RestController
 @RequestMapping("/boxes")
 @AllArgsConstructor
@@ -22,6 +26,8 @@ public class BoxController {
     private final BoxService boxService;
 
     @PostMapping
+    @Operation(summary = "Create box with optional lots", description = "Create box with optional lots. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Resource created successfully")
     public ResponseEntity<ApiResponse<BoxResponseDTO>> createBox(
             @Valid @RequestBody CreateBoxDTO createBoxDTO
     ) {
@@ -36,6 +42,8 @@ public class BoxController {
     }
 
     @GetMapping
+    @Operation(summary = "List boxes", description = "List boxes. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<BoxResponseDTO>>> findAllBoxes(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
@@ -47,6 +55,8 @@ public class BoxController {
     }
 
     @GetMapping("/search")
+    @Operation(summary = "Search boxes", description = "Search boxes. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<BoxResponseDTO>>> searchBoxes(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -62,6 +72,8 @@ public class BoxController {
     }
 
     @GetMapping("{id}")
+    @Operation(summary = "Get box by ID", description = "Get box by ID. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<BoxResponseDTO>> findBoxById(@PathVariable UUID id) {
 
         BoxResponseDTO box = boxService.findBoxById(id);
@@ -70,6 +82,8 @@ public class BoxController {
     }
 
     @PutMapping("{id}")
+    @Operation(summary = "Update box and replace its lots", description = "Update box and replace its lots. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<BoxResponseDTO>> updateBox(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateBoxDTO updateBoxDTO
@@ -85,6 +99,8 @@ public class BoxController {
     }
 
     @DeleteMapping("{id}")
+    @Operation(summary = "Delete box", description = "Delete box. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<Boolean>> deleteBoxById(@PathVariable UUID id) {
 
         boxService.deleteBox(id);

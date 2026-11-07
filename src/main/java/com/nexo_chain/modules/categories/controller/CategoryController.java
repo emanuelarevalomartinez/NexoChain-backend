@@ -1,5 +1,8 @@
 package com.nexo_chain.modules.categories.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import com.nexo_chain.modules.categories.dto.*;
 import com.nexo_chain.modules.categories.service.CategoryService;
 import com.nexo_chain.modules.products.dto.ProductResponseDTO;
@@ -18,6 +21,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.UUID;
 
+@Tag(name = "Categories", description = "Company-scoped categories, associated products, and images.")
 @RestController
 @RequestMapping("/categories")
 @AllArgsConstructor
@@ -26,6 +30,8 @@ public class CategoryController {
     private final CategoryService categoryService;
 
     @PostMapping
+    @Operation(summary = "Create category", description = "Create category. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Resource created successfully")
     public ResponseEntity<ApiResponse<CategoryResponseDTO>> createCategory(
             @Valid @RequestBody CreateCategoryDTO createCategoryDTO
     ) {
@@ -40,6 +46,8 @@ public class CategoryController {
     }
 
     @GetMapping
+    @Operation(summary = "List categories", description = "List categories. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<CategoryResponseDTO>>> findAllCategories(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
@@ -55,6 +63,8 @@ public class CategoryController {
     }
 
     @GetMapping("/search")
+    @Operation(summary = "Search categories", description = "Search categories. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<CategoryResponseDTO>>> searchCategories(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -74,6 +84,8 @@ public class CategoryController {
     }
 
     @GetMapping("{id}/products")
+    @Operation(summary = "List products in a category", description = "List products in a category. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<ProductResponseDTO>>> findProductsByCategory(
             @PathVariable UUID id,
             @RequestParam(defaultValue = "0") int page,
@@ -95,6 +107,8 @@ public class CategoryController {
     }
 
     @GetMapping("{id}/image")
+    @Operation(summary = "Get category image", description = "Get category image. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<Resource> findCategoryImage(@PathVariable UUID id) {
 
         Resource image = categoryService.loadCategoryImage(id);
@@ -107,6 +121,8 @@ public class CategoryController {
     }
 
     @PostMapping(value = "{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Upload category image", description = "Upload category image. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<CategoryResponseDTO>> uploadCategoryImage(
             @PathVariable UUID id,
             @RequestPart("file") MultipartFile file
@@ -122,6 +138,8 @@ public class CategoryController {
     }
 
     @DeleteMapping("{id}/image")
+    @Operation(summary = "Delete category image", description = "Delete category image. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<CategoryResponseDTO>> deleteCategoryImage(@PathVariable UUID id) {
 
         CategoryResponseDTO category = categoryService.deleteCategoryImage(id);
@@ -134,6 +152,8 @@ public class CategoryController {
     }
 
     @GetMapping("{id}")
+    @Operation(summary = "Get category by ID", description = "Get category by ID. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<CategoryResponseDTO>> findCategoryById(@PathVariable UUID id) {
 
         CategoryResponseDTO category = categoryService.findCategoryById(id);
@@ -146,6 +166,8 @@ public class CategoryController {
     }
 
     @PutMapping("{id}")
+    @Operation(summary = "Update category", description = "Update category. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<CategoryResponseDTO>> updateCategory(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateCategoryDTO updateCategoryDTO
@@ -161,6 +183,8 @@ public class CategoryController {
     }
 
     @DeleteMapping("{id}")
+    @Operation(summary = "Delete category", description = "Delete category. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<Boolean>> deleteCategoryById(@PathVariable UUID id) {
 
         categoryService.deleteCategory(id);
