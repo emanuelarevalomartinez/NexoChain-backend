@@ -1,5 +1,8 @@
 package com.nexo_chain.modules.companies.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import com.nexo_chain.modules.companies.dto.*;
 import com.nexo_chain.modules.companies.service.CompanyService;
 import com.nexo_chain.modules.users.dto.UserResponseDTO;
@@ -18,6 +21,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.UUID;
 
+@Tag(name = "Companies", description = "Company administration, associated users, and images.")
 @RestController
 @RequestMapping("/companies")
 @AllArgsConstructor
@@ -26,6 +30,8 @@ public class CompanyController {
     private final CompanyService companyService;
 
     @PostMapping
+    @Operation(summary = "Create company", description = "Create company. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Resource created successfully")
     public ResponseEntity<ApiResponse<CompanyResponseDTO>> createCompany(
             @Valid @RequestBody CreateCompanyDTO createCompanyDTO
     ) {
@@ -40,6 +46,8 @@ public class CompanyController {
     }
 
     @GetMapping
+    @Operation(summary = "List companies", description = "List companies. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<CompanyResponseDTO>>> findAllCompanies(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
@@ -55,6 +63,8 @@ public class CompanyController {
     }
 
     @GetMapping("/search")
+    @Operation(summary = "Search companies", description = "Search companies. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<CompanyResponseDTO>>> searchCompanies(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -72,6 +82,8 @@ public class CompanyController {
     }
 
     @GetMapping("{id}/image")
+    @Operation(summary = "Get company image", description = "Get company image. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<Resource> findCompanyImage(@PathVariable UUID id) {
 
         Resource image = companyService.loadCompanyImage(id);
@@ -84,6 +96,8 @@ public class CompanyController {
     }
 
     @PostMapping(value = "{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Upload company image", description = "Upload company image. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<CompanyResponseDTO>> uploadCompanyImage(
             @PathVariable UUID id,
             @RequestPart("file") MultipartFile file
@@ -99,6 +113,8 @@ public class CompanyController {
     }
 
     @DeleteMapping("{id}/image")
+    @Operation(summary = "Delete company image", description = "Delete company image. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<CompanyResponseDTO>> deleteCompanyImage(@PathVariable UUID id) {
 
         CompanyResponseDTO company = companyService.deleteCompanyImage(id);
@@ -111,6 +127,8 @@ public class CompanyController {
     }
 
     @GetMapping("{id}/users")
+    @Operation(summary = "List users in a company", description = "List users in a company. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<UserResponseDTO>>> findCompanyUsers(
             @PathVariable UUID id,
             @RequestParam(defaultValue = "0") int page,
@@ -127,6 +145,8 @@ public class CompanyController {
     }
 
     @GetMapping("{id}")
+    @Operation(summary = "Get company by ID", description = "Get company by ID. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<CompanyResponseDTO>> findCompanyById(@PathVariable UUID id) {
 
         CompanyResponseDTO company = companyService.findCompanyById(id);
@@ -139,6 +159,8 @@ public class CompanyController {
     }
 
     @PutMapping("{id}")
+    @Operation(summary = "Update company", description = "Update company. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<CompanyResponseDTO>> updateCompany(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateCompanyDTO updateCompanyDTO
@@ -154,6 +176,8 @@ public class CompanyController {
     }
 
     @DeleteMapping("{id}")
+    @Operation(summary = "Delete company", description = "Delete company. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<Boolean>> deleteCompanyById(@PathVariable UUID id) {
 
         companyService.deleteCompany(id);

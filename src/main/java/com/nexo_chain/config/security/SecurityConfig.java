@@ -94,6 +94,10 @@ public class SecurityConfig {
                         .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers("/audit-logs/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/seed/admin")
+                        .permitAll()
+                        .requestMatchers("/seed/**")
+                        .hasRole("SUPER_ADMIN")
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session ->

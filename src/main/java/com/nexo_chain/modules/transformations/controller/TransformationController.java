@@ -1,5 +1,8 @@
 package com.nexo_chain.modules.transformations.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import com.nexo_chain.modules.transformations.dto.*;
 import com.nexo_chain.modules.transformations.enums.TransformationStatus;
 import com.nexo_chain.modules.transformations.enums.TransformationType;
@@ -16,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
+@Tag(name = "Transformations", description = "Input lot consumption and output lot generation.")
 @RestController
 @RequestMapping("/transformations")
 @AllArgsConstructor
@@ -24,6 +28,8 @@ public class TransformationController {
     private final TransformationService transformationService;
 
     @PostMapping
+    @Operation(summary = "Create transformation", description = "Create transformation. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Resource created successfully")
     public ResponseEntity<ApiResponse<TransformationResponseDTO>> createTransformation(
             @Valid @RequestBody CreateTransformationDTO createTransformationDTO
     ) {
@@ -39,6 +45,8 @@ public class TransformationController {
     }
 
     @GetMapping
+    @Operation(summary = "List transformations", description = "List transformations. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<TransformationResponseDTO>>> findAllTransformations(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
@@ -51,6 +59,8 @@ public class TransformationController {
     }
 
     @GetMapping("/search")
+    @Operation(summary = "Search transformations", description = "Search transformations. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<TransformationResponseDTO>>> searchTransformations(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -71,6 +81,8 @@ public class TransformationController {
     }
 
     @GetMapping("/{id}/inputs")
+    @Operation(summary = "List transformation inputs", description = "List transformation inputs. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<List<TransformationInputResponseDTO>>> findInputs(
             @PathVariable UUID id
     ) {
@@ -81,6 +93,8 @@ public class TransformationController {
     }
 
     @GetMapping("/{id}/outputs")
+    @Operation(summary = "List transformation outputs", description = "List transformation outputs. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<List<TransformationOutputResponseDTO>>> findOutputs(
             @PathVariable UUID id
     ) {
@@ -91,6 +105,8 @@ public class TransformationController {
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Get transformation by ID", description = "Get transformation by ID. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<TransformationResponseDTO>> findTransformationById(
             @PathVariable UUID id
     ) {
@@ -101,6 +117,8 @@ public class TransformationController {
     }
 
     @PostMapping("/{id}/cancel")
+    @Operation(summary = "Cancel transformation", description = "Cancel transformation. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<TransformationResponseDTO>> cancelTransformation(
             @PathVariable UUID id
     ) {

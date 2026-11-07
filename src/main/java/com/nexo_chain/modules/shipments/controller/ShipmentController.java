@@ -1,5 +1,8 @@
 package com.nexo_chain.modules.shipments.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import com.nexo_chain.modules.shipments.dto.*;
 import com.nexo_chain.modules.shipments.enums.ShipmentStatus;
 import com.nexo_chain.modules.shipments.service.ShipmentService;
@@ -15,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
+@Tag(name = "Shipments", description = "Drafts, dispatch, cancellation, and shipment item management between companies.")
 @RestController
 @RequestMapping("/shipments")
 @AllArgsConstructor
@@ -23,6 +27,8 @@ public class ShipmentController {
     private final ShipmentService shipmentService;
 
     @PostMapping
+    @Operation(summary = "Create shipment", description = "Create shipment. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Resource created successfully")
     public ResponseEntity<ApiResponse<ShipmentResponseDTO>> createShipment(
             @Valid @RequestBody CreateShipmentDTO createShipmentDTO
     ) {
@@ -37,6 +43,8 @@ public class ShipmentController {
     }
 
     @GetMapping
+    @Operation(summary = "List shipments", description = "List shipments. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<ShipmentResponseDTO>>> findAllShipments(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
@@ -48,6 +56,8 @@ public class ShipmentController {
     }
 
     @GetMapping("/search")
+    @Operation(summary = "Search shipments", description = "Search shipments. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<ShipmentResponseDTO>>> searchShipments(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -68,6 +78,8 @@ public class ShipmentController {
     }
 
     @GetMapping("/{id}/items")
+    @Operation(summary = "List shipment items", description = "List shipment items. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<List<ShipmentItemResponseDTO>>> findShipmentItems(
             @PathVariable UUID id
     ) {
@@ -78,6 +90,8 @@ public class ShipmentController {
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Get shipment by ID", description = "Get shipment by ID. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<ShipmentResponseDTO>> findShipmentById(@PathVariable UUID id) {
 
         ShipmentResponseDTO shipment = shipmentService.findShipmentById(id);
@@ -86,6 +100,8 @@ public class ShipmentController {
     }
 
     @PutMapping("/{id}")
+    @Operation(summary = "Update shipment", description = "Update shipment. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<ShipmentResponseDTO>> updateShipment(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateShipmentDTO updateShipmentDTO
@@ -101,6 +117,8 @@ public class ShipmentController {
     }
 
     @PostMapping("/{id}/items")
+    @Operation(summary = "Add shipment item", description = "Add shipment item. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Resource created successfully")
     public ResponseEntity<ApiResponse<ShipmentResponseDTO>> addItem(
             @PathVariable UUID id,
             @Valid @RequestBody CreateShipmentItemDTO createShipmentItemDTO
@@ -116,6 +134,8 @@ public class ShipmentController {
     }
 
     @PutMapping("/{id}/items/{itemId}")
+    @Operation(summary = "Update shipment item", description = "Update shipment item. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<ShipmentResponseDTO>> updateItem(
             @PathVariable UUID id,
             @PathVariable UUID itemId,
@@ -132,6 +152,8 @@ public class ShipmentController {
     }
 
     @DeleteMapping("/{id}/items/{itemId}")
+    @Operation(summary = "Remove shipment item", description = "Remove shipment item. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<ShipmentResponseDTO>> removeItem(
             @PathVariable UUID id,
             @PathVariable UUID itemId
@@ -147,6 +169,8 @@ public class ShipmentController {
     }
 
     @PostMapping("/{id}/dispatch")
+    @Operation(summary = "Dispatch shipment", description = "Dispatch shipment. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<ShipmentResponseDTO>> dispatchShipment(@PathVariable UUID id) {
 
         ShipmentResponseDTO shipment = shipmentService.dispatchShipment(id);
@@ -159,6 +183,8 @@ public class ShipmentController {
     }
 
     @PostMapping("/{id}/cancel")
+    @Operation(summary = "Cancel shipment", description = "Cancel shipment. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<ShipmentResponseDTO>> cancelShipment(@PathVariable UUID id) {
 
         ShipmentResponseDTO shipment = shipmentService.cancelShipment(id);
@@ -171,6 +197,8 @@ public class ShipmentController {
     }
 
     @DeleteMapping("/{id}")
+    @Operation(summary = "Delete shipment", description = "Delete shipment. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<Boolean>> deleteShipment(@PathVariable UUID id) {
 
         shipmentService.deleteShipment(id);

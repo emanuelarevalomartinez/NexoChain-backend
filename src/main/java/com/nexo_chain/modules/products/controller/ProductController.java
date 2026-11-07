@@ -1,5 +1,8 @@
 package com.nexo_chain.modules.products.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import com.nexo_chain.modules.products.dto.*;
 import com.nexo_chain.modules.products.service.ProductService;
 import com.nexo_chain.shared.response.ApiResponse;
@@ -17,6 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.UUID;
 
+@Tag(name = "Products", description = "Company-scoped product catalog, search, and images.")
 @RestController
 @RequestMapping("/products")
 @AllArgsConstructor
@@ -25,6 +29,8 @@ public class ProductController {
     private final ProductService productService;
 
     @PostMapping
+    @Operation(summary = "Create product", description = "Create product. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Resource created successfully")
     public ResponseEntity<ApiResponse<ProductResponseDTO>> createProduct(
             @Valid @RequestBody CreateProductDTO createProductDTO
     ) {
@@ -39,6 +45,8 @@ public class ProductController {
     }
 
     @GetMapping
+    @Operation(summary = "List products", description = "List products. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<ProductResponseDTO>>> findAllProducts(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
@@ -54,6 +62,8 @@ public class ProductController {
     }
 
     @GetMapping("/search")
+    @Operation(summary = "Search products", description = "Search products. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<PageResponse<ProductResponseDTO>>> searchProducts(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -74,6 +84,8 @@ public class ProductController {
     }
 
     @GetMapping("{id}/image")
+    @Operation(summary = "Get product image", description = "Get product image. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<Resource> findProductImage(@PathVariable UUID id) {
 
         Resource image = productService.loadProductImage(id);
@@ -86,6 +98,8 @@ public class ProductController {
     }
 
     @PostMapping(value = "{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Upload product image", description = "Upload product image. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<ProductResponseDTO>> uploadProductImage(
             @PathVariable UUID id,
             @RequestPart("file") MultipartFile file
@@ -101,6 +115,8 @@ public class ProductController {
     }
 
     @DeleteMapping("{id}/image")
+    @Operation(summary = "Delete product image", description = "Delete product image. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<ProductResponseDTO>> deleteProductImage(@PathVariable UUID id) {
 
         ProductResponseDTO product = productService.deleteProductImage(id);
@@ -113,6 +129,8 @@ public class ProductController {
     }
 
     @GetMapping("{id}")
+    @Operation(summary = "Get product by ID", description = "Get product by ID. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<ProductResponseDTO>> findProductById(@PathVariable UUID id) {
 
         ProductResponseDTO product = productService.findProductById(id);
@@ -125,6 +143,8 @@ public class ProductController {
     }
 
     @PutMapping("{id}")
+    @Operation(summary = "Update product", description = "Update product. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<ProductResponseDTO>> updateProduct(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateProductDTO updateProductDTO
@@ -140,6 +160,8 @@ public class ProductController {
     }
 
     @DeleteMapping("{id}")
+    @Operation(summary = "Delete product", description = "Delete product. Successful response documented; errors use the standard API response format.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Operation successful")
     public ResponseEntity<ApiResponse<Boolean>> deleteProductById(@PathVariable UUID id) {
 
         productService.deleteProduct(id);
