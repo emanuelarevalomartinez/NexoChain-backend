@@ -22,8 +22,7 @@ public record CreateShipmentDTO(
 
         String notes,
 
-        @Valid
-        List<CreateShipmentItemDTO> items
+        List<@Valid CreateShipmentItemDTO> items
 
 ) {
 }
