@@ -19,7 +19,7 @@ import java.util.UUID;
 @Table(
         name = "users",
         indexes = {
-                @Index(name = "idx_user_username", columnList = "username", unique = true),
+                @Index(name = "idx_user_full_name", columnList = "full_name", unique = true),
                 @Index(name = "idx_user_email", columnList = "email"),
         }
 )
